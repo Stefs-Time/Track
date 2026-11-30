@@ -57,7 +57,19 @@
     if (text.trim() === "") return null;
     var out = { id: uniqueId(it.id), text: text };
     if (typeof it.job === "string" && it.job !== "") out.job = it.job;
+    var photos = cleanPhotoIds(it.photos);
+    if (photos) out.photos = photos;
     return out;
+  }
+  // An entry's photos: the ids of photos kept in IndexedDB, at most
+  // PHOTOS_PER_ENTRY, each once. Anything else is dropped.
+  var PHOTO_ID = /^p[\w-]{4,40}$/;
+  var PHOTOS_PER_ENTRY = 10;
+  function cleanPhotoIds(p) {
+    if (!Array.isArray(p)) return null;
+    var out = [];
+    p.forEach(function (id) { if (typeof id === "string" && PHOTO_ID.test(id) && out.indexOf(id) === -1) out.push(id); });
+    return out.length ? out.slice(0, PHOTOS_PER_ENTRY) : null;
   }
   // A job: {id, text, color, archived?}. Archived jobs keep their entries
   // and colour but drop out of the Jobs list and the job boxes.
@@ -286,6 +298,81 @@
     });
     return stats;
   }
+  // ---------- tags ----------
+  // A tag is a #word typed anywhere in an entry ("Fitted blinds #install").
+  // Tags live in the text itself, so every backup, CSV, report and search
+  // already carries them; nothing about the saved data changes. They're
+  // matched without case, start with a letter, and run up to 40 letters,
+  // digits, "-" or "_". A # straight after a letter, digit or "/" isn't a
+  // tag, so "C#", "no#1" and "site.com/#top" stay plain text.
+  var TAG_RE = /(^|[^\p{L}\p{N}_&/#])#(\p{L}[\p{L}\p{N}_-]{0,39})/gu;
+  var currentTag = null;      // tag shown by the Tag view (lower case)
+  function tagKey(t) { return t.replace(/[-_]+$/, "").toLowerCase(); }
+  /** The tags in a piece of text, lower case, each once, in order. */
+  function tagsOf(text) {
+    var out = [];
+    String(text || "").replace(TAG_RE, function (m, pre, t) {
+      var k = tagKey(t);
+      if (k && out.indexOf(k) === -1) out.push(k);
+      return m;
+    });
+    return out;
+  }
+  function hasTag(it, tag) { return tagsOf(it.text).indexOf(tag) !== -1; }
+  // Per tag: entries, days worked, last day. Rebuilt once per data change.
+  var tagCache = { version: -1, stats: {} };
+  function tagStats() {
+    if (tagCache.version === dataVersion) return tagCache.stats;
+    var stats = {};
+    Object.keys(data).forEach(function (d) {
+      (data[d] || []).forEach(function (it) {
+        if (it.text.indexOf("#") === -1) return;
+        tagsOf(it.text).forEach(function (t) {
+          var st = stats[t] || (stats[t] = { n: 0, days: [], first: d, last: d });
+          st.n++;
+          if (st.days.indexOf(d) === -1) st.days.push(d);
+          if (d < st.first) st.first = d;
+          if (d > st.last) st.last = d;
+        });
+      });
+    });
+    tagCache = { version: dataVersion, stats: stats };
+    return stats;
+  }
+  /** Tags by how often they're used, then by name. */
+  function tagsByUse() {
+    var st = tagStats();
+    return Object.keys(st).sort(function (a, b) { return st[b].n - st[a].n || a.localeCompare(b); });
+  }
+  // Puts text into el with each #tag as a small button that opens its Tag
+  // view. Text nodes only, so saved text is never read as HTML. The tag
+  // buttons stay out of the Tab order: the Tags list is the keyboard route.
+  function fillTagged(el, text) {
+    if (text.indexOf("#") === -1) { el.textContent = text; return; }
+    var last = 0;
+    String(text).replace(TAG_RE, function (m, pre, t, at) {
+      var start = at + pre.length;
+      if (start > last) el.appendChild(document.createTextNode(text.slice(last, start)));
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "tag";
+      b.tabIndex = -1;
+      b.textContent = "#" + t;
+      b.dataset.tip = "See every entry tagged #" + tagKey(t) + ", across all jobs";
+      b.addEventListener("click", function (e) { e.stopPropagation(); openTag(tagKey(t)); });
+      b.addEventListener("dblclick", function (e) { e.stopPropagation(); });
+      el.appendChild(b);
+      last = start + 1 + t.length;
+      return m;
+    });
+    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+  }
+  function openTag(tag) {
+    currentTag = tag;
+    editingId = null;
+    setView("tag");
+  }
+
   var pulseTimer;
   function pulseSaved() {
     var p = document.getElementById("savedPill");
@@ -440,7 +527,10 @@
     archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
     restore: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
-    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'
+    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
+    camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>'
   };
   // Each icon is parsed once; every button gets a cheap copy of it.
   var iconTemplates = {};
@@ -453,6 +543,252 @@
     }
     return iconTemplates[name].cloneNode(true);
   }
+
+  // ---------- job dropdown ----------
+  // Every Job box is a real dropdown. Clicking it (or its ▾, ↓ or Alt+↓)
+  // lists every job — most recently worked first, "No job" at the top —
+  // whatever is already in the box. Typing narrows the list and offers to
+  // start a new job with that name. ↑ ↓ move, Enter picks, Esc closes.
+  // One menu (#jobMenu) serves every box, so it is never clipped by a card.
+  var jobChoices = []; // active jobs in menu order; renderJobs keeps it fresh
+  var jobPicker = (function () {
+    var menu = null;
+    var input = null, wrap = null, opts = null;
+    var rows = [], active = -1, filtering = false, picking = false;
+
+    function el() { return menu || (menu = $("jobMenu")); }
+    function isOpenFor(inp) { return input === inp && !el().hidden; }
+
+    function buildRows() {
+      var q = filtering ? cleanJobName(input.value) : "";
+      var ql = q.toLowerCase();
+      var list = [];
+      if (ql === "") list.push({ name: "", label: "No job", none: true });
+      jobChoices.forEach(function (j) {
+        if (ql === "" || j.text.toLowerCase().indexOf(ql) !== -1) list.push({ name: j.text, label: j.text, id: j.id });
+      });
+      if (ql !== "") {
+        var known = jobByName(q);
+        if (known && known.archived) list.push({ name: known.text, label: known.text, id: known.id, note: "archived — picking it brings it back" });
+        else if (!known) list.push({ name: q, label: "New job “" + q + "”", create: true });
+      }
+      return list;
+    }
+
+    function render() {
+      var m = el();
+      if (!input || m.hidden) return;
+      rows = buildRows();
+      var current = jobByName(input.value);
+      var currentName = current ? current.text : (cleanJobName(input.value) === "" ? "" : null);
+      if (active >= rows.length) active = rows.length - 1;
+      m.innerHTML = "";
+      rows.forEach(function (r, i) {
+        var li = document.createElement("li");
+        li.id = "jobopt-" + i;
+        li.className = "jobopt" + (r.none ? " none" : "") + (r.create ? " create" : "") + (i === active ? " active" : "");
+        li.setAttribute("role", "option");
+        var sel = !r.create && currentName !== null && r.name === currentName;
+        li.setAttribute("aria-selected", sel ? "true" : "false");
+        if (r.name) li.dataset.job = r.name;
+        if (r.create) {
+          li.appendChild(icon("plus"));
+        } else {
+          var dot = document.createElement("span");
+          dot.className = "dot";
+          if (r.id) tintJob(dot, r.id);
+          li.appendChild(dot);
+        }
+        var n = document.createElement("span");
+        n.className = "jn";
+        n.textContent = r.label;
+        li.appendChild(n);
+        if (r.note) {
+          var note = document.createElement("span");
+          note.className = "note";
+          note.textContent = r.note;
+          li.appendChild(note);
+        }
+        if (sel) { var ck = icon("check"); ck.classList.add("ck"); li.appendChild(ck); }
+        li.addEventListener("mousedown", function (e) { e.preventDefault(); }); // keep focus in the box
+        li.addEventListener("mousemove", function () { if (active !== i) setActive(i); });
+        li.addEventListener("click", function () { pick(i); });
+        m.appendChild(li);
+      });
+      if (jobChoices.length === 0 && !filtering) {
+        var hint = document.createElement("li");
+        hint.className = "hint";
+        hint.setAttribute("role", "presentation");
+        hint.textContent = "No jobs yet — type a name to start one";
+        m.appendChild(hint);
+      }
+      if (active >= 0) input.setAttribute("aria-activedescendant", "jobopt-" + active);
+      else input.removeAttribute("aria-activedescendant");
+      place();
+    }
+
+    function setActive(i) {
+      var m = el();
+      var prev = m.querySelector(".jobopt.active");
+      if (prev) prev.classList.remove("active");
+      active = i;
+      var li = $("jobopt-" + i);
+      if (li) {
+        li.classList.add("active");
+        li.scrollIntoView({ block: "nearest" });
+        input.setAttribute("aria-activedescendant", li.id);
+      } else {
+        input.removeAttribute("aria-activedescendant");
+      }
+    }
+
+    // Under the box, or above it when there isn't room below.
+    function place() {
+      var m = el();
+      if (!wrap || m.hidden) return;
+      var r = wrap.getBoundingClientRect();
+      var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      var w = Math.min(Math.max(r.width, 240), vw - 16);
+      m.style.width = w + "px";
+      m.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + "px";
+      var below = vh - r.bottom - 12, above = r.top - 12;
+      if (below < 180 && above > below) {
+        m.style.top = "";
+        m.style.bottom = (vh - r.top + 6) + "px";
+        m.style.maxHeight = Math.min(320, above) + "px";
+      } else {
+        m.style.bottom = "";
+        m.style.top = (r.bottom + 6) + "px";
+        m.style.maxHeight = Math.min(320, below) + "px";
+      }
+    }
+
+    function open(inp, filter) {
+      if (input !== inp) close();
+      input = inp;
+      wrap = inp._jobWrap;
+      opts = inp._jobOpts || {};
+      filtering = !!filter;
+      el().hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      if (wrap) wrap.classList.add("open");
+      if (!filter) {
+        // start on the job that's already chosen, like a select
+        var cur = jobByName(input.value);
+        rows = buildRows();
+        active = -1;
+        for (var i = 0; i < rows.length; i++) if (rows[i].name === (cur ? cur.text : "")) { active = i; break; }
+      } else {
+        active = -1;
+      }
+      render();
+      if (active >= 0) setActive(active);
+    }
+
+    function close() {
+      var m = el();
+      if (input) {
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+      }
+      if (wrap) wrap.classList.remove("open");
+      m.hidden = true;
+      m.innerHTML = "";
+      rows = [];
+      active = -1;
+    }
+
+    function pick(i) {
+      var r = rows[i];
+      var inp = input, o = opts;
+      if (!r || !inp) return;
+      close();
+      picking = true;
+      inp.value = r.name;
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      picking = false;
+      if (o.next) o.next(); else inp.focus();
+    }
+
+    function move(step) {
+      if (!rows.length) return;
+      var i = active + step;
+      if (i < 0) i = rows.length - 1;
+      if (i >= rows.length) i = 0;
+      setActive(i);
+    }
+
+    function attach(inp, w, o) {
+      inp._jobWrap = w;
+      inp._jobOpts = o || {};
+      inp.setAttribute("role", "combobox");
+      inp.setAttribute("aria-autocomplete", "list");
+      inp.setAttribute("aria-haspopup", "listbox");
+      inp.setAttribute("aria-expanded", "false");
+      inp.setAttribute("aria-controls", "jobMenu");
+      w.classList.add("haspick");
+
+      var t = document.createElement("button");
+      t.type = "button";
+      t.className = "jobtoggle";
+      t.tabIndex = -1; // the box itself is the keyboard stop; ↓ opens it
+      t.setAttribute("aria-label", "Show all jobs");
+      t.appendChild(icon("chevron"));
+      t.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      t.addEventListener("click", function () {
+        if (isOpenFor(inp)) { close(); return; }
+        inp.focus();
+        open(inp, false);
+      });
+      w.appendChild(t);
+
+      inp.addEventListener("click", function () { if (!isOpenFor(inp)) open(inp, false); });
+      inp.addEventListener("input", function () {
+        if (picking) return;
+        if (isOpenFor(inp) && filtering) render(); else open(inp, true);
+      });
+      inp.addEventListener("blur", function () { if (input === inp) close(); });
+      // registered before any other key handler on the box, so a key the
+      // menu uses stops here
+      inp.addEventListener("keydown", function (e) {
+        var isOpen = isOpenFor(inp);
+        var handled = false;
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          if (e.altKey) { if (isOpen) close(); else open(inp, false); }
+          else if (!isOpen) { open(inp, false); if (active < 0) setActive(0); }
+          else move(e.key === "ArrowDown" ? 1 : -1);
+          handled = true;
+        } else if (e.key === "Enter" && isOpen && active >= 0) {
+          pick(active);
+          handled = true;
+        } else if (e.key === "Escape" && isOpen) {
+          close();
+          handled = true;
+        } else if (e.key === "Tab" && isOpen) {
+          close();
+        } else if (e.key === "Enter" && isOpen) {
+          close(); // nothing highlighted: the box's own Enter carries on
+        }
+        if (handled) { e.preventDefault(); e.stopImmediatePropagation(); }
+      });
+    }
+
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", function (e) {
+      if (el().hidden) return;
+      if (e.target === el()) return; // scrolling the menu itself
+      place();
+    }, true);
+
+    return {
+      attach: attach,
+      open: open,
+      close: close,
+      render: render,
+      get input() { return el().hidden ? null : input; }
+    };
+  })();
 
   // The small job tag on an entry; clicking it opens everything on that job.
   function jobPill(entry) {
@@ -523,7 +859,7 @@
   function setView(v) {
     view = v;
     weekAdding = null;
-    if (v !== "job") setPref(VIEW_KEY, v);
+    if (v !== "job" && v !== "tag") setPref(VIEW_KEY, v);
     editingId = null;
     render();
   }
@@ -531,8 +867,9 @@
   function render() {
     hideTip();
     if (view === "job" && !jobById(currentJob)) view = "day"; // its job was deleted
+    if (view === "tag" && !currentTag) view = "day";
     $("datePick").value = currentDate;
-    var renderKey = view + "|" + (view === "job" ? currentJob : currentDate);
+    var renderKey = view + "|" + (view === "job" ? currentJob : view === "tag" ? currentTag : currentDate);
     staggerNext = renderKey !== lastRenderKey;
     lastRenderKey = renderKey;
 
@@ -546,17 +883,20 @@
     $("nextDay").dataset.tip = "Next " + unit + " — shortcut: →";
     $("todayBtn").disabled = currentDate === todayISO();
     var inJob = view === "job";
+    var inTag = view === "tag";
+    var inColl = inJob || inTag; // a job or a tag: a collection, not a stretch of dates
     document.body.setAttribute("data-view", view);
     var jc = inJob ? jobColor(currentJob) : "";
     if (jc) document.body.style.setProperty("--jobc", jc); else document.body.style.removeProperty("--jobc");
-    $("prevDay").classList.toggle("gone", inJob);
-    $("nextDay").classList.toggle("gone", inJob);
-    $("prevDay").disabled = $("nextDay").disabled = inJob;
-    $("navDate").disabled = inJob;
-    $("navDate").dataset.tip = inJob ? "Every entry logged against this job" : "Pick a date from the calendar";
-    $("todayBtn").style.display = inJob ? "none" : "";
+    $("prevDay").classList.toggle("gone", inColl);
+    $("nextDay").classList.toggle("gone", inColl);
+    $("prevDay").disabled = $("nextDay").disabled = inColl;
+    $("navDate").disabled = inColl;
+    $("navDate").dataset.tip = inJob ? "Every entry logged against this job"
+      : inTag ? "Every entry tagged #" + currentTag + ", across all jobs" : "Pick a date from the calendar";
+    $("todayBtn").style.display = inColl ? "none" : "";
     $("logJobBtn").style.display = inJob ? "" : "none";
-    var printNoun = inJob ? "job" : view;
+    var printNoun = inJob ? "job" : inTag ? "tag" : view;
     $("printBtn").dataset.tip = "Print this " + printNoun + " as a tidy report, or save it as a PDF — shortcut: Ctrl+P";
 
     // The heading names the view; the navigator below it owns the date.
@@ -564,6 +904,10 @@
       $("dayTitle").textContent = "Job";
       $("navDate").textContent = jobById(currentJob).text;
       $("copyDayLabel").textContent = "Copy Job to Clipboard";
+    } else if (inTag) {
+      $("dayTitle").textContent = "Tag";
+      $("navDate").textContent = "#" + currentTag;
+      $("copyDayLabel").textContent = "Copy Tag to Clipboard";
     } else if (view === "week") {
       $("dayTitle").textContent = "Weekly Overview";
       $("navDate").textContent = weekLabel(currentDate).replace("Week of ", "");
@@ -579,19 +923,22 @@
     }
 
     // the accessible name leads with the visible heading, then what clicking does
-    $("navDate").setAttribute("aria-label", $("navDate").textContent + (inJob ? "" : " — choose a date"));
+    $("navDate").setAttribute("aria-label", $("navDate").textContent + (inColl ? "" : " — choose a date"));
     $("logPanel").style.display = view === "day" ? "" : "none";
     $("weekView").style.display = view === "week" ? "" : "none";
     $("monthView").style.display = view === "month" ? "" : "none";
     $("jobView").style.display = inJob ? "" : "none";
+    $("tagView").style.display = inTag ? "" : "none";
 
     if (view === "day") renderDay();
     if (view === "week") renderWeek();
     if (view === "month") renderMonth();
     if (inJob) renderJob();
+    if (inTag) renderTag();
 
     renderSidebar();
     renderJobs();
+    renderTags();
     renderBackupStatus();
     renderWishlist();
     renderRecurring();
@@ -632,6 +979,7 @@
     });
 
     renderDue();
+    renderPhrases();
     // an empty today greets you; any other empty day just says so
     var hour = new Date().getHours();
     $("emptyTitle").textContent = currentDate !== todayISO() ? "Nothing logged for this day yet"
@@ -1049,8 +1397,15 @@
     sum.appendChild(sumText);
     wrap.appendChild(sum);
 
+    collectionCards(wrap, days, function (it) { return it.job === currentJob; }, false);
+  }
+
+  // The Job and Tag views: one card per day, with just that day's entries
+  // that belong (keep), as compact rows that edit, drag and reorder.
+  function collectionCards(wrap, days, keep, showPill) {
     days.forEach(function (d) {
-      var list = (data[d] || []).filter(function (it) { return it.job === currentJob; });
+      var list = (data[d] || []).filter(keep);
+      if (!list.length) return;
       var dd = dateObj(d);
       var card = document.createElement("div");
       card.className = "wday" + (d === todayISO() ? " today" : "");
@@ -1090,10 +1445,105 @@
 
       var ul = document.createElement("ul");
       var jobIds = list.map(function (it) { return it.id; });
-      list.forEach(function (it) { ul.appendChild(buildMiniEntry(it, d, false, jobIds)); });
+      list.forEach(function (it) { ul.appendChild(buildMiniEntry(it, d, showPill, jobIds)); });
       main.appendChild(ul);
       card.appendChild(main);
       wrap.appendChild(card);
+    });
+  }
+
+  // Everything tagged with one #tag, across every job, newest day last.
+  function renderTag() {
+    var wrap = $("tagView");
+    wrap.innerHTML = "";
+    var st = tagStats()[currentTag];
+    var days = st ? st.days.slice().sort() : [];
+    var keep = function (it) { return hasTag(it, currentTag); };
+    var perJob = {};
+    days.forEach(function (d) {
+      (data[d] || []).forEach(function (it) { if (keep(it) && jobById(it.job)) perJob[it.job] = 1; });
+    });
+    var nJobs = Object.keys(perJob).length;
+
+    var stats = document.createElement("div");
+    stats.className = "stats";
+    [[st ? st.n : 0, "Entries", "Entries tagged #" + currentTag],
+     [days.length, days.length === 1 ? "Day" : "Days", "Days with at least one entry tagged #" + currentTag],
+     [nJobs, nJobs === 1 ? "Job" : "Jobs", "Jobs with work tagged #" + currentTag]].forEach(function (v) {
+      var el = document.createElement("div");
+      el.className = "stat";
+      el.dataset.tip = v[2];
+      var sn = document.createElement("span");
+      sn.className = "sn";
+      sn.textContent = v[0];
+      var sl = document.createElement("span");
+      sl.className = "sl";
+      sl.textContent = v[1];
+      el.appendChild(sn);
+      el.appendChild(sl);
+      stats.appendChild(el);
+    });
+    wrap.appendChild(stats);
+
+    if (!days.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      var e1 = document.createElement("p");
+      e1.className = "e1";
+      e1.textContent = "Nothing is tagged #" + currentTag + " any more";
+      var e2 = document.createElement("p");
+      e2.className = "e2";
+      e2.textContent = "Type #" + currentTag + " in an entry to tag it.";
+      empty.appendChild(e1);
+      empty.appendChild(e2);
+      wrap.appendChild(empty);
+      return;
+    }
+    var sum = document.createElement("div");
+    sum.className = "view-sum";
+    var sumText = document.createElement("span");
+    sumText.textContent = st.first === st.last ? prettyDate(st.first) : prettyDate(st.first) + " – " + prettyDate(st.last);
+    sum.appendChild(sumText);
+    wrap.appendChild(sum);
+    collectionCards(wrap, days, keep, true);
+  }
+
+  // The Tags list in the side panel: every tag in use, busiest first.
+  function renderTags() {
+    var box = $("tagList");
+    box.innerHTML = "";
+    var st = tagStats();
+    var tags = tagsByUse();
+    $("tagCount").textContent = tags.length ? "· " + tags.length : "";
+    if (!tags.length) {
+      var none = document.createElement("span");
+      none.className = "nothing";
+      none.textContent = "No tags yet — type #install, #admin… in any entry";
+      box.appendChild(none);
+      return;
+    }
+    tags.forEach(function (t) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "tagchip" + (view === "tag" && currentTag === t ? " current" : "");
+      b.dataset.tag = t;
+      b.dataset.tip = "Every entry tagged #" + t + " — " + plural(st[t].n, "entry", "entries") + ", across all jobs";
+      if (view === "tag" && currentTag === t) b.setAttribute("aria-current", "true");
+      var n = document.createElement("span");
+      n.className = "tn";
+      n.textContent = "#" + t;
+      var c = document.createElement("span");
+      c.className = "tc";
+      c.textContent = st[t].n;
+      var hint = document.createElement("span");
+      hint.className = "sr-only";
+      hint.textContent = st[t].n === 1 ? " entry" : " entries";
+      b.appendChild(n);
+      b.appendChild(document.createTextNode(" "));
+      b.appendChild(c);
+      b.appendChild(hint);
+      b.addEventListener("click", function () { openTag(t); });
+      box.appendChild(b);
     });
   }
 
@@ -1258,7 +1708,8 @@
     makeReorderTarget(li, day, item);
     var t = document.createElement("span");
     t.className = "mt";
-    t.textContent = item.text;
+    fillTagged(t, item.text);
+    if (item.photos) { t.appendChild(document.createTextNode(" ")); t.appendChild(photoBadge(item)); }
     t.addEventListener("dblclick", function () { startEdit(item.id); });
     li.appendChild(t);
     var pill = showPill && jobPill(item);
@@ -1291,7 +1742,7 @@
 
     var txt = document.createElement("div");
     txt.className = "txt";
-    txt.textContent = item.text;
+    fillTagged(txt, item.text);
     txt.addEventListener("dblclick", function () { startEdit(item.id); });
     var btns = entryButtons(item);
 
@@ -1300,10 +1751,12 @@
     body.appendChild(txt);
     var pill = jobPill(item);
     if (pill) body.appendChild(pill);
+    if (item.photos) body.appendChild(photoStrip(item));
 
     li.appendChild(num);
     li.appendChild(mover);
     li.appendChild(body);
+    if (photosOK) li.appendChild(photoButton(item));
     li.appendChild(btns[0]);
     li.appendChild(btns[1]);
     return li;
@@ -1324,7 +1777,6 @@
     jobWrap.appendChild(icon("job"));
     var jobInput = document.createElement("input");
     jobInput.type = "text";
-    jobInput.setAttribute("list", "jobOptions");
     jobInput.maxLength = JOB_MAX;
     jobInput.placeholder = "No job";
     jobInput.autocomplete = "off";
@@ -1332,6 +1784,7 @@
     jobInput.setAttribute("aria-label", "Job for this entry");
     jobWrap.dataset.tip = "The job this entry belongs to — pick one, type a new name, or leave empty";
     jobWrap.appendChild(jobInput);
+    jobPicker.attach(jobInput, jobWrap);
 
     var dateInput = document.createElement("input");
     dateInput.type = "date";
@@ -1522,20 +1975,14 @@
     if (archivedN === 0) showArchived = false;
     $("jobCount").textContent = active.length ? "· " + active.length : "";
 
-    var opts = $("jobOptions");
-    opts.innerHTML = "";
     var sorted = jobs.slice().sort(function (a, b) {
       if (!a.archived !== !b.archived) return a.archived ? 1 : -1;
       var la = stats[a.id] ? stats[a.id].last : "", lb = stats[b.id] ? stats[b.id].last : "";
       if (la !== lb) return la < lb ? 1 : -1;
       return a.text.localeCompare(b.text);
     });
-    sorted.forEach(function (j) {
-      if (j.archived) return;
-      var o = document.createElement("option");
-      o.value = j.text;
-      opts.appendChild(o);
-    });
+    jobChoices = sorted.filter(function (j) { return !j.archived; });
+    if (jobPicker.input) jobPicker.render();
 
     var ul = $("jobList");
     ul.innerHTML = "";
@@ -1749,9 +2196,10 @@
   // matches an existing job whatever the case, and ✕ clears it. The boxes
   // are registered so a rename or delete reaches all of them.
   var jobBoxes = {};
-  function registerJobBox(key, input, wrap, clearBtn, tips) {
+  function registerJobBox(key, input, wrap, clearBtn, tips, next) {
     var box = { input: input, wrap: wrap, tips: tips };
     jobBoxes[key] = box;
+    jobPicker.attach(input, wrap, { next: next });
     input.addEventListener("input", function () { syncJobInput(box); });
     input.addEventListener("change", function () { syncJobInput(box); });
     input.addEventListener("blur", function () {
@@ -1797,16 +2245,18 @@
     var same = list.filter(function (it) { return it.text === text; });
     var jobOf = function (it) { return jobById(it.job) ? it.job : null; };
     if (!ctx.jobAware) {
-      if (same.length) return "dup";
+      if (same.length) { ctx.last = same[0]; return "dup"; }
     } else {
-      if (same.some(function (it) { return jobOf(it) === (jobId || null); })) return "dup";
+      var match = same.find(function (it) { return jobOf(it) === (jobId || null); });
+      if (match) { ctx.last = match; return "dup"; }
       var bare = jobId && same.find(function (it) { return !jobOf(it) && !ctx.fresh[it.id]; });
-      if (bare) { bare.job = jobId; return "updated"; }
+      if (bare) { bare.job = jobId; ctx.last = bare; return "updated"; }
     }
     var item = { id: newId(), text: text };
     if (jobId) item.job = jobId;
     list.push(item);
     ctx.fresh[item.id] = true;
+    ctx.last = item; // the item the incoming one became, so its photos can follow
     return "added";
   }
 
@@ -2030,6 +2480,241 @@
     bar.appendChild(ul);
   }
 
+  // ---------- reminders ----------
+  // A nudge at a time you choose when recurring tasks are due that day.
+  // Docket has no server, so the nudge comes from the page itself: it works
+  // while Docket is open — in any tab, minimised, or as the installed app —
+  // but not once it's closed. If you're looking at Docket when it's due, a
+  // message appears in the app; otherwise it's a system notification (if
+  // the browser allows them), which opens Docket on today when clicked.
+  // Once a day at most; the setting and the day last reminded are
+  // preferences, not data.
+  var REMIND_KEY = "track.reminders.v1";
+  var REMINDED_KEY = "track.reminded.v1";
+  function remindPrefs() {
+    try {
+      var r = JSON.parse(readStore(REMIND_KEY) || "null");
+      if (r && typeof r === "object" && /^\d{2}:\d{2}$/.test(r.time)) return { on: r.on === true, time: r.time };
+    } catch (e) { /* unreadable: start again */ }
+    return { on: false, time: "08:00" };
+  }
+  function canNotify() { return typeof window.Notification === "function"; }
+  function nowHHMM() {
+    var d = new Date();
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  function renderRemind() {
+    var r = remindPrefs();
+    $("remindOn").setAttribute("aria-checked", r.on ? "true" : "false");
+    $("remindTime").value = r.time;
+    $("remindTime").disabled = !r.on;
+    var stat = $("remindStat");
+    var msg = "";
+    if (r.on) {
+      var scheduled = recurring.some(function (it) { return it.days; });
+      if (!scheduled) msg = "No recurring task has days set yet — ✎ a task to choose its days.";
+      else if (!canNotify()) msg = "This browser can't show notifications, so the nudge appears inside Docket.";
+      else if (Notification.permission === "denied") msg = "Notifications are blocked for Docket in this browser, so the nudge appears inside Docket.";
+      else msg = "Works while Docket is open, even in the background. Closed, it can't remind you.";
+    }
+    stat.textContent = msg;
+    stat.hidden = msg === "";
+  }
+  function setRemind(on, time) {
+    setPref(REMIND_KEY, JSON.stringify({ on: on, time: time }));
+    // turning it on (or moving the time) after today's nudge has passed
+    // doesn't fire straight away for today
+    if (on && time <= nowHHMM()) setPref(REMINDED_KEY, todayISO());
+    else setPref(REMINDED_KEY, null);
+    renderRemind();
+  }
+  async function turnRemindOn() {
+    var time = $("remindTime").value || "08:00";
+    setRemind(true, time);
+    if (canNotify() && Notification.permission === "default") {
+      try { await Notification.requestPermission(); } catch (e) { /* older browsers: callback style, or none */ }
+    }
+    renderRemind();
+    toast("Reminder on — " + time + " on days a recurring task is due");
+  }
+  function checkReminder() {
+    var r = remindPrefs();
+    if (!r.on || storageBlocked) return;
+    var today = todayISO();
+    if (readStore(REMINDED_KEY) === today || nowHHMM() < r.time) return;
+    setPref(REMINDED_KEY, today); // first, so a second tab doesn't nudge too
+    var due = dueToday();
+    if (!due.length) return;
+    var title = due.length === 1 ? "1 recurring task due today" : due.length + " recurring tasks due today";
+    var body = due.slice(0, 4).map(function (it) { return it.text; }).join(" · ") + (due.length > 4 ? " · …" : "");
+    var looking = document.visibilityState === "visible" && document.hasFocus();
+    if (looking || !canNotify() || Notification.permission !== "granted") {
+      if (view !== "day" || currentDate !== today) { currentDate = today; editingId = null; setView("day"); }
+      toast("⏰ " + title + " — they're at the top of today's log", null, 9000);
+      return;
+    }
+    notify(title, body);
+  }
+  // The installed app shows it through its service worker (the only way
+  // some platforms allow); a tab uses a plain notification.
+  function notify(title, body) {
+    var opts = { body: body, tag: "docket-due", icon: "icons/icon-192.png", badge: "icons/icon-192.png" };
+    function plain() {
+      try {
+        var n = new Notification(title, opts);
+        n.onclick = function () { window.focus(); goToday(); n.close(); };
+      } catch (e) { toast("⏰ " + title, null, 9000); }
+    }
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(title, opts); }).catch(plain);
+    } else {
+      plain();
+    }
+  }
+  $("remindOn").addEventListener("click", function () {
+    if (!remindPrefs().on) turnRemindOn();
+    else { setRemind(false, $("remindTime").value || remindPrefs().time); toast("Reminder off"); }
+  });
+  $("remindTime").addEventListener("change", function () {
+    if (/^\d{2}:\d{2}$/.test(this.value)) setRemind(true, this.value);
+  });
+
+  // ---------- quick phrases ----------
+  // The entries you keep typing, offered back as one-tap chips under the
+  // entry box. They're learnt from the log itself — nothing to set up and
+  // nothing new saved: any wording logged on two or more days in the last
+  // PHRASE_DAYS, on an active job or none, ranked by how often and how
+  // lately. A phrase already logged on the open day, or waiting in Due
+  // today, isn't offered. ✕ hides one for good (a preference, with Undo).
+  var PHRASE_KEY = "track.phrases.hidden.v1";
+  var PHRASE_DAYS = 120, PHRASE_MIN = 2, PHRASE_SHOW = 8, PHRASE_HIDE_MAX = 300;
+  function phraseKey(text, jobId) {
+    return text.trim().replace(/\s+/g, " ").toLowerCase() + "\u0001" + (jobId || "");
+  }
+  function hiddenPhrases() {
+    try {
+      var h = JSON.parse(readStore(PHRASE_KEY) || "[]");
+      return Array.isArray(h) ? h.filter(function (k) { return typeof k === "string"; }) : [];
+    } catch (e) { return []; }
+  }
+  var phraseCache = { key: "", list: [] };
+  function quickPhrases() {
+    var today = todayISO();
+    var hidden = hiddenPhrases();
+    var boxJob = jobByName($("newJob").value);
+    var cacheKey = dataVersion + "|" + currentDate + "|" + today + "|" + hidden.length + "|" + (boxJob ? boxJob.id : "") + "|" + recurring.length + "|" + skippedToday().length;
+    if (phraseCache.key === cacheKey) return phraseCache.list;
+    var since = shiftDay(today, -PHRASE_DAYS);
+    var seen = {};
+    Object.keys(data).forEach(function (d) {
+      if (d < since || d > today) return;
+      (data[d] || []).forEach(function (it) {
+        var j = it.job ? jobById(it.job) : null;
+        if (it.job && (!j || j.archived)) return; // only work on jobs still going
+        var k = phraseKey(it.text, j ? j.id : null);
+        var p = seen[k] || (seen[k] = { key: k, text: it.text.trim(), job: j ? j.id : null, days: {}, score: 0, last: d });
+        if (!p.days[d]) {
+          p.days[d] = true;
+          // recent use counts for more: today 1, a month ago ½, four months ago ⅕
+          p.score += 1 / (1 + Math.max(0, daysApart(d, today)) / 30);
+        }
+        if (d >= p.last) { p.last = d; p.text = it.text.trim(); } // the latest wording wins
+      });
+    });
+    var onDay = {};
+    (data[currentDate] || []).forEach(function (it) { onDay[phraseKey(it.text, jobById(it.job) ? it.job : null)] = true; });
+    if (currentDate === today) dueToday().forEach(function (it) { onDay[phraseKey(it.text, jobById(it.job) ? it.job : null)] = true; });
+    var list = Object.keys(seen).map(function (k) { return seen[k]; }).filter(function (p) {
+      return Object.keys(p.days).length >= PHRASE_MIN && !onDay[p.key] && hidden.indexOf(p.key) === -1;
+    });
+    list.sort(function (a, b) {
+      var am = boxJob && a.job === boxJob.id ? 1 : 0, bm = boxJob && b.job === boxJob.id ? 1 : 0;
+      return bm - am || b.score - a.score || a.text.localeCompare(b.text);
+    });
+    list = list.slice(0, PHRASE_SHOW);
+    phraseCache = { key: cacheKey, list: list };
+    return list;
+  }
+  function daysApart(a, b) {
+    return Math.round((dateObj(b) - dateObj(a)) / 86400000);
+  }
+  function renderPhrases() {
+    var bar = $("phraseBar");
+    var list = view === "day" ? quickPhrases() : [];
+    bar.innerHTML = "";
+    bar.hidden = list.length === 0;
+    if (!list.length) return;
+    var head = document.createElement("span");
+    head.className = "phead";
+    head.textContent = "Quick add";
+    head.id = "phraseHead";
+    bar.appendChild(head);
+    var ul = document.createElement("ul");
+    ul.setAttribute("aria-labelledby", "phraseHead");
+    list.forEach(function (p) {
+      var li = document.createElement("li");
+      li.className = "phrase";
+      tintJob(li, p.job);
+      var add = document.createElement("button");
+      add.type = "button";
+      add.className = "padd";
+      var jn = p.job ? jobById(p.job).text : "";
+      add.dataset.tip = "Add “" + p.text + "”" + (jn ? " on " + jn : "") + " to " + niceDay(currentDate) +
+        " — logged on " + plural(Object.keys(p.days).length, "day", "days") + " lately";
+      add.setAttribute("aria-label", "Add “" + p.text + "”" + (jn ? " on " + jn : "") + " to " + niceDay(currentDate));
+      if (p.job) {
+        var dot = document.createElement("span");
+        dot.className = "pdot";
+        add.appendChild(dot);
+      }
+      var t = document.createElement("span");
+      t.className = "pt";
+      t.textContent = p.text;
+      add.appendChild(t);
+      add.addEventListener("click", function () { addPhrase(p); });
+      var hide = document.createElement("button");
+      hide.type = "button";
+      hide.className = "phide";
+      hide.appendChild(icon("x"));
+      hide.dataset.tip = "Stop suggesting this";
+      hide.setAttribute("aria-label", "Stop suggesting “" + p.text + "”");
+      hide.addEventListener("click", function () { hidePhrase(p); });
+      li.appendChild(add);
+      li.appendChild(hide);
+      ul.appendChild(li);
+    });
+    bar.appendChild(ul);
+  }
+  function addPhrase(p) {
+    var day = currentDate;
+    var entry = { id: newId(), text: p.text };
+    if (p.job && jobById(p.job)) entry.job = p.job;
+    if (!data[day]) data[day] = [];
+    data[day].push(entry);
+    save();
+    render();
+    var last = $("itemList").lastElementChild;
+    if (last) last.classList.add("new");
+    var next = $("phraseBar").querySelector(".padd");
+    (next || $("newItem")).focus({ preventScroll: true });
+    toast("Added “" + p.text + "”", function () {
+      if (data[day]) data[day] = data[day].filter(function (it) { return it.id !== entry.id; });
+      save();
+      render();
+    });
+  }
+  function hidePhrase(p) {
+    var before = hiddenPhrases();
+    setPref(PHRASE_KEY, JSON.stringify(before.concat(p.key).slice(-PHRASE_HIDE_MAX)));
+    render();
+    var next = $("phraseBar").querySelector(".padd");
+    (next || $("newItem")).focus({ preventScroll: true });
+    toast("“" + p.text + "” won't be suggested again", function () {
+      setPref(PHRASE_KEY, JSON.stringify(before));
+      render();
+    });
+  }
+
   function moveWishToDay(id, day) {
     var i = wishlist.findIndex(function (it) { return it.id === id; });
     if (i === -1) return;
@@ -2114,13 +2799,13 @@
     jobWrap.appendChild(icon("job"));
     var jobInput = document.createElement("input");
     jobInput.type = "text";
-    jobInput.setAttribute("list", "jobOptions");
     jobInput.maxLength = JOB_MAX;
     jobInput.placeholder = "No job";
     jobInput.autocomplete = "off";
     jobInput.value = jobName(item);
     jobInput.setAttribute("aria-label", "Job for this " + QUEUE[kind].noun);
     jobWrap.appendChild(jobInput);
+    jobPicker.attach(jobInput, jobWrap);
 
     // recurring tasks can repeat on chosen weekdays
     var picked = (item.days || []).slice();
@@ -2307,6 +2992,7 @@
   }
 
   function renderRecurring() {
+    renderRemind();
     $("recCount").textContent = recurring.length ? "· " + recurring.length : "";
     renderQueue("r", $("recList"), {
       grip: "⟳",
@@ -2411,8 +3097,10 @@
 
   // Entries carry their job in brackets — except in the Job view, where
   // every line belongs to the job named in the heading.
-  function dayAsText(iso, withHeading, onlyJob) {
-    var list = (data[iso] || []).filter(function (it) { return !onlyJob || it.job === onlyJob; });
+  function dayAsText(iso, withHeading, onlyJob, onlyTag) {
+    var list = (data[iso] || []).filter(function (it) {
+      return (!onlyJob || it.job === onlyJob) && (!onlyTag || hasTag(it, onlyTag));
+    });
     var lines = list.map(function (it) {
       var j = onlyJob ? "" : jobName(it);
       return (withHeading ? "- " : "") + it.text + (j ? " (" + j + ")" : "");
@@ -2445,6 +3133,14 @@
         return dayAsText(iso, withHeading, currentJob);
       }).join(withHeading ? "\n\n" : "\n");
       return withHeading ? jobById(currentJob).text + "\n\n" + body : body;
+    }
+    if (view === "tag") {
+      var ts = tagStats()[currentTag];
+      if (!ts) return "";
+      var tbody = ts.days.slice().sort().map(function (iso) {
+        return dayAsText(iso, withHeading, null, currentTag);
+      }).join(withHeading ? "\n\n" : "\n");
+      return withHeading ? "#" + currentTag + "\n\n" + tbody : tbody;
     }
     // headed copies separate days with a blank line; Copy Items Only is
     // one line per entry, as its hint promises (and as the Job view does)
@@ -2574,21 +3270,36 @@
     again: false
   };
 
-  // One small key-value store in IndexedDB for the folder handle.
-  function handleStore(mode, op) {
+  // Docket's IndexedDB: "kv" holds the backup folder handle, "photos" the
+  // photos on entries. Each call opens, runs one transaction and closes, so
+  // an upgrade in another tab is never blocked for long.
+  var IDB_VERSION = 2;
+  function idb(storeName, mode, op) {
     return new Promise(function (resolve, reject) {
-      var open = indexedDB.open("docket", 1);
-      open.onupgradeneeded = function () { open.result.createObjectStore("kv"); };
+      var open;
+      try { open = indexedDB.open("docket", IDB_VERSION); } catch (e) { reject(e); return; }
+      open.onupgradeneeded = function () {
+        var db = open.result;
+        if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
+        if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos", { keyPath: "id" });
+      };
       open.onerror = function () { reject(open.error); };
+      open.onblocked = function () { reject(new Error("Docket is upgrading in another tab")); };
       open.onsuccess = function () {
         var db = open.result;
-        var tx = db.transaction("kv", mode);
-        var req = op(tx.objectStore("kv"));
-        tx.oncomplete = function () { db.close(); resolve(req.result); };
+        db.onversionchange = function () { db.close(); };
+        var tx, req;
+        try {
+          tx = db.transaction(storeName, mode);
+          req = op(tx.objectStore(storeName));
+        } catch (e) { db.close(); reject(e); return; }
+        tx.oncomplete = function () { db.close(); resolve(req ? req.result : undefined); };
         tx.onerror = tx.onabort = function () { db.close(); reject(tx.error); };
       };
     });
   }
+  // One small key-value store for the folder handle.
+  function handleStore(mode, op) { return idb("kv", mode, op); }
 
   async function autoAllowed(ask) {
     var opts = { mode: "readwrite" };
@@ -2619,6 +3330,7 @@
         var out = await file.createWritable();
         await out.write(backupJSON());
         await out.close();
+        await writeAutoPhotos(dir);
         await pruneAutoBackups(dir);
         state = "on";
       }
@@ -2725,6 +3437,408 @@
     }
     renderAutoBackup();
     renderBackupStatus();
+  }
+
+  // ---------- photos on entries ----------
+  // Snap the work on site and keep it with the entry. A photo is shrunk to
+  // at most PHOTO_EDGE px on its long side (a phone photo of several MB
+  // becomes a few hundred KB) plus a small thumbnail, and both are kept in
+  // IndexedDB — localStorage is far too small for pictures. The entry only
+  // holds the photo ids. Removing a photo or an entry leaves the picture in
+  // place so Undo can bring it back; pictures nothing points at any more are
+  // tidied away when Docket next starts (tidyPhotos).
+  var PHOTO_EDGE = 1600, THUMB_EDGE = 360, PHOTO_QUALITY = 0.82, THUMB_QUALITY = 0.72;
+  var PHOTO_TYPES = /^image\/(jpeg|png|webp)$/;
+  var PHOTO_FILE = /^(p[\w-]{4,40})\.(jpe?g|png|webp)$/i;
+  var photosOK = "indexedDB" in window && !!window.HTMLCanvasElement && !!HTMLCanvasElement.prototype.toBlob;
+  var photoTarget = null;   // the entry the file picker was opened for
+  var thumbWaits = {};      // photo id -> Promise of an object URL (or null when it isn't here)
+
+  function referencedPhotoIds() {
+    var seen = {}, out = [];
+    Object.keys(data).forEach(function (d) {
+      (data[d] || []).forEach(function (it) {
+        (it.photos || []).forEach(function (id) { if (!seen[id]) { seen[id] = true; out.push(id); } });
+      });
+    });
+    return out;
+  }
+  function getPhoto(id) { return idb("photos", "readonly", function (st) { return st.get(id); }); }
+  function photoBlob(rec, thumb) {
+    return new Blob([thumb && rec.thumb ? rec.thumb : rec.data], { type: thumb && rec.thumb ? "image/jpeg" : rec.type || "image/jpeg" });
+  }
+  function thumbURL(id) {
+    if (!thumbWaits[id]) {
+      thumbWaits[id] = getPhoto(id).then(function (rec) {
+        if (!rec) { delete thumbWaits[id]; return null; } // not here (yet): ask again next time
+        return URL.createObjectURL(photoBlob(rec, true));
+      }, function () { delete thumbWaits[id]; return null; });
+    }
+    return thumbWaits[id];
+  }
+  // An <img> that fills in once its thumbnail is read, or shows that the
+  // photo isn't on this device (a backup restored without its photos).
+  function thumbImg(id, alt) {
+    var img = document.createElement("img");
+    img.alt = alt;
+    img.decoding = "async";
+    img.draggable = false;
+    thumbURL(id).then(function (url) {
+      if (url) img.src = url;
+      else img.parentNode && img.parentNode.classList.add("missing");
+    });
+    return img;
+  }
+  // The photos under an entry in the Day view: up to four, then "+N".
+  function photoStrip(item) {
+    var strip = document.createElement("div");
+    strip.className = "photos";
+    var n = item.photos.length, shown = n > 4 ? 3 : n;
+    item.photos.slice(0, shown).forEach(function (id, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "thumb";
+      b.setAttribute("aria-label", "Photo " + (i + 1) + " of " + n + " — open");
+      b.dataset.tip = "Open the photo";
+      b.appendChild(thumbImg(id, ""));
+      b.addEventListener("click", function () { openPhoto(item.id, i); });
+      strip.appendChild(b);
+    });
+    if (n > shown) {
+      var more = document.createElement("button");
+      more.type = "button";
+      more.className = "thumb more";
+      more.textContent = "+" + (n - shown);
+      more.setAttribute("aria-label", "All " + n + " photos");
+      more.addEventListener("click", function () { openPhoto(item.id, shown); });
+      strip.appendChild(more);
+    }
+    return strip;
+  }
+  // In the compact rows (Week, Job and Tag views): a camera and a count.
+  function photoBadge(item) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "pbadge";
+    b.appendChild(icon("camera"));
+    b.appendChild(document.createTextNode(String(item.photos.length)));
+    b.dataset.tip = "See the " + plural(item.photos.length, "photo", "photos") + " on this entry";
+    b.setAttribute("aria-label", plural(item.photos.length, "photo", "photos") + " — open");
+    b.addEventListener("click", function (e) { e.stopPropagation(); openPhoto(item.id, 0); });
+    b.addEventListener("dblclick", function (e) { e.stopPropagation(); });
+    return b;
+  }
+  function photoButton(item) {
+    var cam = document.createElement("button");
+    cam.className = "icon cam";
+    cam.dataset.tip = "Add a photo — take one or pick from your photos";
+    cam.setAttribute("aria-label", "Add a photo to this entry");
+    cam.appendChild(icon("camera"));
+    cam.addEventListener("click", function () { pickPhotos(item.id); });
+    return cam;
+  }
+
+  function pickPhotos(entryId) {
+    if (!photosOK) { toast("This browser can't keep photos"); return; }
+    photoTarget = entryId;
+    $("photoInput").click();
+  }
+  $("photoInput").addEventListener("change", function () {
+    var files = Array.prototype.slice.call(this.files || []);
+    this.value = "";
+    if (photoTarget && files.length) addPhotos(photoTarget, files);
+  });
+
+  function loadImage(blob) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(blob);
+      var img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("unreadable image")); };
+      img.src = url;
+    });
+  }
+  // The picture drawn at most `edge` px on its long side, as a JPEG. The
+  // browser applies the camera's rotation when it decodes the image.
+  function shrink(img, edge, quality) {
+    var w = img.naturalWidth, h = img.naturalHeight;
+    var k = Math.min(1, edge / Math.max(w, h));
+    var c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w * k));
+    c.height = Math.max(1, Math.round(h * k));
+    var g = c.getContext("2d");
+    g.fillStyle = "#fff"; // a transparent PNG gets a white page, not black
+    g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = "high";
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return new Promise(function (resolve, reject) {
+      c.toBlob(function (b) { if (b) resolve({ blob: b, w: c.width, h: c.height }); else reject(new Error("couldn't encode")); }, "image/jpeg", quality);
+    });
+  }
+  function bytes(blob) { return new Response(blob).arrayBuffer(); }
+  async function makePhoto(file, id) {
+    var img = await loadImage(file);
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error("empty image");
+    var full = await shrink(img, PHOTO_EDGE, PHOTO_QUALITY);
+    var small = await shrink(img, THUMB_EDGE, THUMB_QUALITY);
+    return { id: id || "p" + newId(), type: "image/jpeg", w: full.w, h: full.h, at: Date.now(),
+      data: await bytes(full.blob), thumb: await bytes(small.blob) };
+  }
+  function isImageFile(f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name); }
+
+  async function addPhotos(entryId, files) {
+    var f = findEntry(entryId);
+    if (!f) return;
+    var room = PHOTOS_PER_ENTRY - (f.item.photos || []).length;
+    var images = files.filter(isImageFile);
+    if (!images.length) { toast("That isn't a photo — pick a picture file"); return; }
+    if (room <= 0) { toast("An entry holds up to " + PHOTOS_PER_ENTRY + " photos — remove one to add another"); return; }
+    var skipped = Math.max(0, images.length - room);
+    images = images.slice(0, room);
+    toast(images.length === 1 ? "Adding the photo…" : "Adding " + images.length + " photos…", null, 20000);
+    var ids = [], failed = 0, full = false;
+    for (var i = 0; i < images.length; i++) {
+      try {
+        var rec = await makePhoto(images[i]);
+        await idb("photos", "readwrite", function (st) { return st.put(rec); });
+        ids.push(rec.id);
+      } catch (e) {
+        if (e && e.name === "QuotaExceededError") { full = true; break; }
+        failed++;
+      }
+    }
+    f = findEntry(entryId); // it may have moved, or gone, while the photos were made
+    if (!f || !ids.length) {
+      toast(full ? "The browser is out of space for photos — export a backup, then remove some"
+        : !f ? "That entry was deleted, so the photo wasn't kept"
+        : "Couldn't read that photo — try a JPEG or PNG (some phones save HEIC, which browsers can't open)", null, 8000);
+      return;
+    }
+    var item = f.item;
+    item.photos = (item.photos || []).concat(ids);
+    save();
+    render();
+    var msg = ids.length === 1 ? "Photo added" : ids.length + " photos added";
+    if (failed) msg += " · " + failed + " couldn't be read";
+    if (skipped) msg += " · " + skipped + " left out (" + PHOTOS_PER_ENTRY + " per entry)";
+    if (full) msg += " · the browser ran out of space";
+    toast(msg, function () {
+      var g = findEntry(entryId);
+      if (!g) return;
+      g.item.photos = (g.item.photos || []).filter(function (id) { return ids.indexOf(id) === -1; });
+      if (!g.item.photos.length) delete g.item.photos;
+      save();
+      render();
+    });
+  }
+
+  // ---- the photo viewer ----
+  var viewer = { entry: null, index: 0, url: null, opener: null };
+  function openPhoto(entryId, index) {
+    if (!findEntry(entryId)) return;
+    if (!$("photoOverlay").classList.contains("open")) viewer.opener = document.activeElement;
+    viewer.entry = entryId;
+    viewer.index = index;
+    $("photoOverlay").classList.add("open");
+    showPhoto();
+    $("photoClose").focus();
+  }
+  function closePhoto() {
+    $("photoOverlay").classList.remove("open");
+    if (viewer.url) { URL.revokeObjectURL(viewer.url); viewer.url = null; }
+    $("photoImg").removeAttribute("src");
+    var back = viewer.opener && document.contains(viewer.opener) && viewer.opener.offsetParent !== null ? viewer.opener : null;
+    viewer.entry = null;
+    viewer.opener = null;
+    if (back) back.focus();
+  }
+  function showPhoto() {
+    var f = findEntry(viewer.entry);
+    var list = f && f.item.photos ? f.item.photos : [];
+    if (!list.length) { closePhoto(); return; }
+    viewer.index = Math.max(0, Math.min(viewer.index, list.length - 1));
+    var id = list[viewer.index];
+    $("photoTitle").textContent = list.length === 1 ? "Photo" : "Photo " + (viewer.index + 1) + " of " + list.length;
+    $("photoCap").textContent = f.item.text + " — " + niceDay(f.day) + (jobName(f.item) ? " · " + jobName(f.item) : "");
+    $("photoPrev").disabled = viewer.index === 0;
+    $("photoNext").disabled = viewer.index === list.length - 1;
+    $("photoPrev").hidden = $("photoNext").hidden = list.length === 1;
+    var img = $("photoImg");
+    var fig = img.parentNode;
+    fig.classList.remove("missing");
+    fig.classList.add("loading");
+    if (viewer.url) { URL.revokeObjectURL(viewer.url); viewer.url = null; }
+    img.removeAttribute("src");
+    img.alt = "Photo for “" + f.item.text + "”";
+    getPhoto(id).then(function (rec) {
+      if (viewer.entry !== f.item.id || (f.item.photos || [])[viewer.index] !== id) return; // moved on meanwhile
+      fig.classList.remove("loading");
+      if (!rec) { fig.classList.add("missing"); $("photoSave").disabled = true; return; }
+      viewer.url = URL.createObjectURL(photoBlob(rec, false));
+      img.src = viewer.url;
+      $("photoSave").disabled = false;
+    }, function () {
+      fig.classList.remove("loading");
+      fig.classList.add("missing");
+      $("photoSave").disabled = true;
+    });
+  }
+  function stepPhoto(dir) {
+    var f = findEntry(viewer.entry);
+    if (!f || !f.item.photos) return;
+    var i = viewer.index + dir;
+    if (i < 0 || i >= f.item.photos.length) return;
+    viewer.index = i;
+    showPhoto();
+  }
+  function removePhoto() {
+    var f = findEntry(viewer.entry);
+    if (!f || !f.item.photos) return;
+    var entryId = f.item.id, i = viewer.index, id = f.item.photos[i];
+    f.item.photos.splice(i, 1);
+    if (!f.item.photos.length) delete f.item.photos;
+    save();
+    render();
+    if (f.item.photos) showPhoto(); else closePhoto();
+    toast("Photo removed", function () {
+      var g = findEntry(entryId);
+      if (!g) return;
+      var list = g.item.photos || [];
+      list.splice(Math.min(i, list.length), 0, id);
+      g.item.photos = list;
+      save();
+      render();
+    });
+  }
+  function savePhotoCopy() {
+    var f = findEntry(viewer.entry);
+    if (!f || !f.item.photos) return;
+    var n = viewer.index + 1;
+    getPhoto(f.item.photos[viewer.index]).then(function (rec) {
+      if (!rec) return;
+      downloadFile("docket-" + f.day + "-photo-" + n + ".jpg", photoBlob(rec, false), rec.type || "image/jpeg");
+    });
+  }
+  $("photoClose").addEventListener("click", closePhoto);
+  $("photoPrev").addEventListener("click", function () { stepPhoto(-1); });
+  $("photoNext").addEventListener("click", function () { stepPhoto(1); });
+  $("photoRemove").addEventListener("click", removePhoto);
+  $("photoSave").addEventListener("click", savePhotoCopy);
+  $("photoOverlay").addEventListener("click", function (e) { if (e.target === this) closePhoto(); });
+
+  // ---- photos in backups ----
+  function toBase64(buf) {
+    var b = new Uint8Array(buf), out = "";
+    for (var i = 0; i < b.length; i += 0x8000) out += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return btoa(out);
+  }
+  function fromBase64(str) {
+    var bin = atob(str), b = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return b.buffer;
+  }
+  /** Every photo the log points at, for Export JSON: { id: {type, w, h, data, thumb} }. */
+  async function photoPayload() {
+    var ids = referencedPhotoIds(), out = {}, missing = 0;
+    for (var i = 0; i < ids.length; i++) {
+      var rec = await getPhoto(ids[i]);
+      if (!rec) { missing++; continue; }
+      out[rec.id] = { type: rec.type || "image/jpeg", w: rec.w, h: rec.h, data: toBase64(rec.data) };
+      if (rec.thumb) out[rec.id].thumb = toBase64(rec.thumb);
+    }
+    return { photos: out, missing: missing };
+  }
+  // A backup's "_photos" section into IndexedDB. Returns at once with how
+  // many there are; `done` settles with how many couldn't be stored.
+  var PHOTO_B64_MAX = 20 * 1024 * 1024;
+  function storeImportedPhotos(section) {
+    var recs = [];
+    if (section && typeof section === "object" && !Array.isArray(section) && photosOK) {
+      Object.keys(section).forEach(function (id) {
+        var p = section[id];
+        if (!PHOTO_ID.test(id) || !p || typeof p.data !== "string" || p.data.length > PHOTO_B64_MAX) return;
+        var type = typeof p.type === "string" && PHOTO_TYPES.test(p.type) ? p.type : "image/jpeg";
+        try {
+          var rec = { id: id, type: type, at: Date.now(), data: fromBase64(p.data) };
+          if (typeof p.thumb === "string" && p.thumb.length <= PHOTO_B64_MAX) rec.thumb = fromBase64(p.thumb);
+          if (typeof p.w === "number") rec.w = p.w;
+          if (typeof p.h === "number") rec.h = p.h;
+          recs.push(rec);
+        } catch (e) { /* not base64: skipped */ }
+      });
+    }
+    var done = (async function () {
+      var failed = 0;
+      for (var i = 0; i < recs.length; i++) {
+        try {
+          await idb("photos", "readwrite", function (st) { return st.put(recs[i]); });
+          delete thumbWaits[recs[i].id];
+        } catch (e) { failed++; }
+      }
+      return failed;
+    })();
+    return { count: recs.length, done: done };
+  }
+  // Photo files picked with Import JSON (from an auto-backup's photos
+  // folder). Only files named like a Docket photo are taken.
+  async function importPhotoFiles(files) {
+    var stored = 0, skipped = 0;
+    for (var i = 0; i < files.length; i++) {
+      var m = PHOTO_FILE.exec(files[i].name);
+      if (!m) { skipped++; continue; }
+      try {
+        var rec = await makePhoto(files[i], m[1]);
+        await idb("photos", "readwrite", function (st) { return st.put(rec); });
+        delete thumbWaits[rec.id];
+        stored++;
+      } catch (e) { skipped++; }
+    }
+    return { stored: stored, skipped: skipped };
+  }
+  // Auto-backup writes each photo once, as photos/<id>.jpg beside the
+  // dated backups; files already there are left alone and never pruned.
+  var autoPhotos = { dir: null, listed: false, have: {} };
+  async function writeAutoPhotos(dir) {
+    var ids = referencedPhotoIds();
+    if (!ids.length) return;
+    if (autoPhotos.dir !== dir) autoPhotos = { dir: dir, listed: false, have: {} };
+    var sub = await dir.getDirectoryHandle("photos", { create: true });
+    if (!autoPhotos.listed) {
+      var it = sub.values();
+      for (var r = await it.next(); !r.done; r = await it.next()) {
+        var m = r.value.kind === "file" && PHOTO_FILE.exec(r.value.name);
+        if (m) autoPhotos.have[m[1]] = true;
+      }
+      autoPhotos.listed = true;
+    }
+    for (var i = 0; i < ids.length; i++) {
+      if (autoPhotos.have[ids[i]]) continue;
+      var rec = await getPhoto(ids[i]);
+      if (!rec) continue;
+      var fh = await sub.getFileHandle(ids[i] + ".jpg", { create: true });
+      var out = await fh.createWritable();
+      await out.write(photoBlob(rec, false));
+      await out.close();
+      autoPhotos.have[ids[i]] = true;
+    }
+  }
+  // At start-up: pictures that no entry points at are removed, unless they
+  // are under an hour old (another tab may be about to save the entry).
+  async function tidyPhotos() {
+    if (!photosOK || storageBlocked) return;
+    try {
+      var keep = {};
+      referencedPhotoIds().forEach(function (id) { keep[id] = true; });
+      var all = await idb("photos", "readonly", function (st) { return st.getAllKeys(); });
+      var cutoff = Date.now() - 3600000;
+      for (var i = 0; i < all.length; i++) {
+        if (keep[all[i]]) continue;
+        var rec = await getPhoto(all[i]);
+        if (rec && !keep[rec.id] && (rec.at || 0) < cutoff) {
+          await idb("photos", "readwrite", function (st) { return st.delete(rec.id); });
+        }
+      }
+    } catch (e) { /* tidying can wait for another day */ }
   }
 
   // ---------- whole-state snapshots ----------
@@ -2842,9 +3956,10 @@
   // Merges, skips duplicates.
   // Docket's own backups are a few MB even after years of use; anything far
   // bigger is the wrong file, and reading it would freeze the page.
-  var IMPORT_MAX = 25 * 1024 * 1024;
-  function tooBig(file) {
-    if (file.size <= IMPORT_MAX) return false;
+  var IMPORT_MAX = 25 * 1024 * 1024;       // CSV: years of entries come to a few MB
+  var IMPORT_MAX_JSON = 250 * 1024 * 1024; // a JSON backup can carry photos
+  function tooBig(file, max) {
+    if (file.size <= (max || IMPORT_MAX)) return false;
     toast("That file is too large to be a Docket backup (" + Math.round(file.size / 1048576) + " MB) — nothing was imported");
     return true;
   }
@@ -2923,23 +4038,38 @@
   // ---------- JSON backup ----------
   // The backup file: every day of the log by date, plus the lists and jobs.
   // The same text is what Export JSON downloads and auto-backup writes.
-  function backupJSON() {
+  // Entries name their photos by id; Export JSON also carries the photos
+  // themselves (photos: the "_photos" section, from photoPayload), so one
+  // file restores everything. Auto-backup leaves them out and writes each
+  // photo once into a photos folder beside its backups instead.
+  function backupJSON(photos) {
     var payload = {};
     Object.keys(data).forEach(function (d) { payload[d] = data[d]; });
     payload._wishlist = wishlist;
     payload._recurring = recurring;
     payload._jobs = jobs;
-    payload._docket = { version: 2, exported: new Date().toISOString() };
+    if (photos) payload._photos = photos;
+    payload._docket = { version: 3, exported: new Date().toISOString() };
     return JSON.stringify(payload, null, 2);
   }
-  function exportData() {
-    downloadFile("docket-backup-" + todayISO() + ".json", backupJSON(), "application/json");
+  async function exportData() {
+    var text = null, note = "";
+    if (referencedPhotoIds().length) {
+      try {
+        var got = await photoPayload();
+        text = backupJSON(got.photos);
+        if (got.missing) note = " — " + plural(got.missing, "photo wasn't", "photos weren't") + " on this device, so " + (got.missing === 1 ? "it isn't" : "they aren't") + " in it";
+      } catch (e) {
+        note = " — but the photos couldn't be read, so they aren't in it";
+      }
+    }
+    downloadFile("docket-backup-" + todayISO() + ".json", text || backupJSON(), "application/json");
     noteBackup();
-    toast("Backup exported");
+    toast("Backup exported" + note, null, note ? 7000 : 0);
   }
 
   function importData(file) {
-    if (tooBig(file)) return;
+    if (tooBig(file, IMPORT_MAX_JSON)) return;
     var reader = new FileReader();
     reader.onload = function () {
       try {
@@ -2947,7 +4077,7 @@
         if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
           throw new Error("bad format");
         }
-        var added = 0, filled = 0;
+        var added = 0, filled = 0, pics = 0;
         var before = snapshotState();
         var ctx = newImport(Array.isArray(incoming._jobs));
         // Jobs merge by name; the backup's job ids are mapped onto local ones.
@@ -2972,6 +4102,15 @@
             var r = mergeItem(target, text, jid, ctx);
             if (r === "added") added++;
             if (r === "updated") filled++;
+            var ph = it && typeof it === "object" ? cleanPhotoIds(it.photos) : null;
+            if (ph && ctx.last) {
+              var have = ctx.last.photos || [];
+              var more = ph.filter(function (id) { return have.indexOf(id) === -1; });
+              if (more.length) {
+                ctx.last.photos = have.concat(more).slice(0, PHOTOS_PER_ENTRY);
+                if (r === "dup") pics++;
+              }
+            }
             var days = target === recurring && it ? cleanDays(it.days) : null;
             if (days) fillDays(text, jid, days);
           });
@@ -2988,13 +4127,20 @@
         saveWishlist();
         saveRecurring();
         render();
-        if (added === 0 && filled === 0) {
+        var photoNote = "";
+        var stored = storeImportedPhotos(incoming._photos);
+        if (stored.count) photoNote = " · " + plural(stored.count, "photo", "photos");
+        if (added === 0 && filled === 0 && pics === 0 && !stored.count) {
           toast("Nothing new — everything in that backup is already here");
         } else {
           toast("Imported " + added + " item" + (added === 1 ? "" : "s") +
-            (filled ? " · " + filled + " given their job" : ""),
+            (filled ? " · " + filled + " given their job" : "") + photoNote,
             function () { restoreState(before); toast("Import undone"); }, 15000);
         }
+        stored.done.then(function (failed) {
+          if (failed) toast(plural(failed, "photo", "photos") + " in that backup couldn't be stored — the browser may be out of space", null, 8000);
+          render(); // photos that were missing can show now
+        });
       } catch (e) {
         toast("Import failed — not a valid Docket backup file");
       }
@@ -3008,15 +4154,16 @@
   registerJobBox("main", $("newJob"), $("jobWrap"), $("jobClear"), {
     empty: "Job — entries you add go against it, and it stays set so you can log several in a row. Shortcut: J",
     set: "New entries go against"
-  });
+  }, function () { $("newItem").focus(); });
+  $("newJob").addEventListener("change", function () { if (view === "day") renderPhrases(); }); // that job's phrases come first
   registerJobBox("w", $("wishJob"), $("wishJobWrap"), $("wishJobClear"), {
     empty: "Job for new wishlist items (optional) — it stays set for the next one",
     set: "New wishlist items go against"
-  });
+  }, function () { $(QUEUE.w.input).focus(); });
   registerJobBox("r", $("recJob"), $("recJobWrap"), $("recJobClear"), {
     empty: "Job for new recurring tasks (optional) — it stays set for the next one",
     set: "New recurring tasks go against"
-  });
+  }, function () { $(QUEUE.r.input).focus(); });
   // Enter in a list's job box adds what's typed, or moves on to typing it.
   ["w", "r"].forEach(function (kind) {
     var input = $(QUEUE[kind].input);
@@ -3065,7 +4212,7 @@
     input.click();
   });
   function shiftForView(dir) {
-    if (view === "job") return; // a job isn't a stretch of dates
+    if (view === "job" || view === "tag") return; // a job or tag isn't a stretch of dates
     if (view === "week") currentDate = shiftDay(currentDate, 7 * dir);
     else if (view === "month") currentDate = shiftMonth(currentDate, dir);
     else currentDate = shiftDay(currentDate, dir);
@@ -3077,7 +4224,7 @@
   function goToday() {
     currentDate = todayISO();
     editingId = null;
-    if (view === "job") setView("day"); else render();
+    if (view === "job" || view === "tag") setView("day"); else render();
   }
   $("todayBtn").addEventListener("click", goToday);
   // the week and month totals are doors into those views
@@ -3101,7 +4248,7 @@
     }).observe($("newItem"));
   }
   function copyView(withHeading) {
-    var noun = view === "week" ? "week" : view === "month" ? "month" : view === "job" ? "job" : "day";
+    var noun = view === "week" ? "week" : view === "month" ? "month" : view === "job" ? "job" : view === "tag" ? "tag" : "day";
     var empty = "Nothing to copy — this " + noun + " has no entries";
     if (withHeading) {
       copyText(viewAsText(true), noun.charAt(0).toUpperCase() + noun.slice(1) + " copied to clipboard", empty);
@@ -3141,9 +4288,20 @@
     if (document.hidden && auto.timer) writeAutoBackup();
   });
   $("importBtn").addEventListener("click", function () { $("importFile").click(); });
+  // Pick a backup — and, to restore an auto-backup folder, the files in
+  // its photos folder too. Photos are taken in first, then the backup.
   $("importFile").addEventListener("change", function () {
-    if (this.files && this.files[0]) importData(this.files[0]);
+    var files = Array.prototype.slice.call(this.files || []);
     this.value = "";
+    var json = files.find(function (f) { return !isImageFile(f); });
+    var images = files.filter(isImageFile);
+    if (!images.length) { if (json) importData(json); return; }
+    importPhotoFiles(images).then(function (r) {
+      if (json) importData(json);
+      else toast(r.stored ? plural(r.stored, "photo", "photos") + " restored" + (r.skipped ? " · " + r.skipped + " skipped (not named like a Docket photo)" : "")
+        : "No photos restored — pick the files from a Docket photos folder");
+      render();
+    });
   });
 
   // ---------- printable reports ----------
@@ -3153,15 +4311,21 @@
   // the light palette, the Docket mark, stat tiles and each job's colour.
   // Given a spec from the Reports dialog ({ from, to, job }) it prints that
   // stretch instead: any dates, for every job, one job, or entries with none.
-  var REPORT_KIND = { day: "Daily log", week: "Weekly report", month: "Monthly report", job: "Job report", range: "Report" };
+  var REPORT_KIND = { day: "Daily log", week: "Weekly report", month: "Monthly report", job: "Job report", tag: "Tag report", range: "Report" };
   var PRINT_STYLE_KEY = "track.printstyle.v1";
   function printStyle() { return readStore(PRINT_STYLE_KEY) === "paper" ? "paper" : "glass"; }
   function buildReport(spec) {
+    if (!spec && view === "tag") {
+      var ts = tagStats()[currentTag];
+      if (!ts) return 0;
+      spec = { from: ts.first, to: ts.last, job: "", tag: currentTag, kind: "tag" };
+    }
     var out = $("printReport");
     out.innerHTML = "";
     out.className = "printreport" + (printStyle() === "paper" ? " paper" : "");
     out.style.removeProperty("--job");
-    var kind = spec ? "range" : view; // a spec is its own kind of report
+    var kind = spec ? spec.kind || "range" : view; // a spec is its own kind of report
+    var tag = spec && spec.tag ? spec.tag : null;
     var noJobOnly = !!spec && spec.job === "none";
     var job = spec ? (noJobOnly ? null : jobById(spec.job)) : kind === "job" ? jobById(currentJob) : null;
     if (kind === "job" && !job) return 0;
@@ -3188,7 +4352,9 @@
     out.appendChild(frame);
     out = page;
     function entriesOn(d) {
-      return (data[d] || []).filter(function (it) { return noJobOnly ? !jobById(it.job) : !job || it.job === job.id; });
+      return (data[d] || []).filter(function (it) {
+        return (noJobOnly ? !jobById(it.job) : !job || it.job === job.id) && (!tag || hasTag(it, tag));
+      });
     }
     var days = spec ? daysBetween(spec.from, spec.to)
       : job ? ((jobStats()[job.id] || { days: [] }).days.slice().sort()) : viewDays();
@@ -3210,12 +4376,13 @@
 
     var title = el("h1", "rp-title");
     if (job) title.appendChild(el("span", "rp-dot"));
-    title.appendChild(document.createTextNode(job ? job.text
+    title.appendChild(document.createTextNode(job ? job.text + (tag ? " · #" + tag : "")
+      : tag ? "#" + tag
       : spec ? rangeLabel(spec.from, spec.to)
       : kind === "week" ? weekLabel(currentDate)
       : kind === "month" ? monthLabel(currentDate) : prettyDate(currentDate)));
     out.appendChild(title);
-    var sub = spec ? (job ? rangeLabel(spec.from, spec.to) : noJobOnly ? "Entries with no job" : "")
+    var sub = spec ? (job || tag ? rangeLabel(spec.from, spec.to) + (noJobOnly ? " · Entries with no job" : "") : noJobOnly ? "Entries with no job" : "")
       : job ? (worked.length ? (worked[0] === worked[worked.length - 1] ? prettyDate(worked[0])
         : prettyDate(worked[0]) + " – " + prettyDate(worked[worked.length - 1])) : "Nothing logged yet") : "";
     if (sub) out.appendChild(el("p", "rp-sub", sub));
@@ -3288,6 +4455,7 @@
         var j = jobById(it.job);
         if (j) { tintJob(li, j.id); li.classList.add("has-job"); }
         li.appendChild(el("span", "rp-t", it.text));
+        if (it.photos) li.appendChild(el("span", "rp-ph", plural(it.photos.length, "photo", "photos")));
         if (j && !job) li.appendChild(el("span", "rp-pill", j.text));
         ol.appendChild(li);
       });
@@ -3328,7 +4496,7 @@
   });
   $("printBtn").addEventListener("click", function () {
     if (buildReport() === 0 && !(view === "job" && wishlist.some(function (it) { return it.job === currentJob; }))) {
-      var noun = view === "job" ? "job" : view;
+      var noun = view;
       toast("Nothing to print — this " + noun + " has no entries");
       return;
     }
@@ -3341,7 +4509,7 @@
   // one job, or entries with none — and print it, copy it, or open it in
   // Excel. Nothing here changes the log.
   var reportOpener = null;
-  var reportPick = { period: "thismonth", job: "" };
+  var reportPick = { period: "thismonth", job: "", tag: "" };
   /** The days with entries from `from` to `to` inclusive, oldest first. */
   function daysBetween(from, to) {
     return Object.keys(data).filter(function (d) { return d >= from && d <= to && data[d].length > 0; }).sort();
@@ -3373,20 +4541,22 @@
     var from = $("repFrom").value, to = $("repTo").value;
     if (!isRealDay(from) || !isRealDay(to)) return null;
     if (from > to) { var swap = from; from = to; to = swap; }
-    return { from: from, to: to, job: $("repJob").value };
+    return { from: from, to: to, job: $("repJob").value, tag: $("repTag").value };
   }
   function reportEntries(spec) {
     var rows = [];
     daysBetween(spec.from, spec.to).forEach(function (d) {
       data[d].forEach(function (it) {
         var has = !!jobById(it.job);
-        if (spec.job === "none" ? !has : !spec.job || it.job === spec.job) rows.push({ day: d, it: it });
+        if ((spec.job === "none" ? !has : !spec.job || it.job === spec.job) && (!spec.tag || hasTag(it, spec.tag))) rows.push({ day: d, it: it });
       });
     });
     return rows;
   }
   function reportJobName(spec) {
-    return spec.job === "none" ? "No job" : spec.job ? jobById(spec.job).text : "";
+    var name = spec.job === "none" ? "No job" : spec.job ? jobById(spec.job).text : "";
+    if (spec.tag) name = (name ? name + " · " : "") + "#" + spec.tag;
+    return name;
   }
   function syncReport() {
     var spec = reportSpec();
@@ -3396,7 +4566,7 @@
     var sum = $("repSum");
     sum.classList.toggle("none", rows.length === 0);
     if (!spec) sum.textContent = "Choose a From and a To date.";
-    else if (!rows.length) sum.textContent = "Nothing logged in this period" + (spec.job ? " for this choice of job." : ".");
+    else if (!rows.length) sum.textContent = "Nothing logged in this period" + (spec.job || spec.tag ? " for this choice of job and tag." : ".");
     else {
       sum.textContent = plural(rows.length, "entry", "entries") + " across " + plural(Object.keys(days).length, "day", "days") +
         (spec.job ? "" : " · " + plural(Object.keys(perJob).length, "job", "jobs")) + " · " + rangeLabel(spec.from, spec.to);
@@ -3427,6 +4597,19 @@
     jobs.slice().sort(function (a, b) { return (a.archived ? 1 : 0) - (b.archived ? 1 : 0) || a.text.localeCompare(b.text); })
       .forEach(function (j) { opt(j.id, j.text + (j.archived ? " (archived)" : "")); });
     opt("none", "Entries with no job");
+    // tags in use, busiest first; opens on the tag being looked at
+    var tsel = $("repTag");
+    tsel.innerHTML = "";
+    var allTags = tagsByUse();
+    [["", "All tags"]].concat(allTags.map(function (t) { return [t, "#" + t]; })).forEach(function (o) {
+      var op = document.createElement("option");
+      op.value = o[0];
+      op.textContent = o[1];
+      tsel.appendChild(op);
+    });
+    tsel.value = view === "tag" && allTags.indexOf(currentTag) !== -1 ? currentTag
+      : allTags.indexOf(reportPick.tag) !== -1 ? reportPick.tag : "";
+    $("repTagRow").hidden = allTags.length === 0;
     // open on the job being looked at, if there is one
     sel.value = view === "job" && jobById(currentJob) ? currentJob : jobById(reportPick.job) || reportPick.job === "none" ? reportPick.job : "";
     $(printStyle() === "paper" ? "repPaper" : "repGlass").checked = true;
@@ -3468,6 +4651,7 @@
     $(id).addEventListener("change", function () { setReportPeriod("custom"); });
   });
   $("repJob").addEventListener("change", function () { reportPick.job = this.value; syncReport(); });
+  $("repTag").addEventListener("change", function () { reportPick.tag = this.value; syncReport(); });
   ["repGlass", "repPaper"].forEach(function (id) {
     $(id).addEventListener("change", function () { setPref(PRINT_STYLE_KEY, $("repPaper").checked ? "paper" : null); });
   });
@@ -3908,6 +5092,7 @@
   $("clearOverlay").addEventListener("keydown", trapFocus);
   $("reportOverlay").addEventListener("keydown", trapFocus);
   $("overviewOverlay").addEventListener("keydown", trapFocus);
+  $("photoOverlay").addEventListener("keydown", trapFocus);
   $("helpBtn").addEventListener("click", openHelp);
   $("helpClose").addEventListener("click", closeHelp);
   $("helpDone").addEventListener("click", closeHelp);
@@ -3929,6 +5114,12 @@
     }
     if ($("overviewOverlay").classList.contains("open")) {
       if (e.key === "Escape") closeOverview();
+      return;
+    }
+    if ($("photoOverlay").classList.contains("open")) {
+      if (e.key === "Escape") closePhoto();
+      else if (e.key === "ArrowLeft") { e.preventDefault(); stepPhoto(-1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); stepPhoto(1); }
       return;
     }
     if ($("searchOverlay").classList.contains("open")) return; // search handles its own keys
@@ -3962,6 +5153,7 @@
         if (view !== "day") setView("day");
         $("newJob").focus();
         $("newJob").select();
+        jobPicker.open($("newJob"), false);
         break;
       case "c": case "C": copyView(true); break;
       case "r": case "R": e.preventDefault(); openReport(); break;
@@ -4076,6 +5268,7 @@
   // at today follows it; someone viewing another date is left where they are.
   var knownToday = todayISO();
   function followToday() {
+    checkReminder();
     var now = todayISO();
     if (now === knownToday) return;
     if (currentDate === knownToday) { currentDate = now; editingId = null; }
@@ -4092,7 +5285,7 @@
   // saves, so reload from storage and redraw.
   var DATA_KEYS = [STORE_KEY, WISH_KEY, REC_KEY, JOB_KEY];
   window.addEventListener("storage", function (e) {
-    if (e.key === SKIP_KEY) { render(); return; } // skipped in another tab: drop it from Due today here too
+    if (e.key === SKIP_KEY || e.key === PHRASE_KEY || e.key === REMIND_KEY) { render(); return; } // a skip or hidden phrase in another tab shows here too
     if (e.key !== null && DATA_KEYS.indexOf(e.key) === -1) return;
     data = load();
     wishlist = loadList(WISH_KEY);
@@ -4108,6 +5301,8 @@
   render();
   renderAutoBackup();
   loadAutoBackup();
+  checkReminder();
+  setTimeout(tidyPhotos, 4000); // after start-up, out of the way
 
   if (storageBlocked) {
     failSaved();

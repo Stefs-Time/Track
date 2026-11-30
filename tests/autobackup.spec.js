@@ -66,7 +66,7 @@ test("back up to a folder automatically after every change", async ({ page }) =>
   await expect.poll(async () => (await folder(page))[todayFile], { timeout: 8000 }).toContain("Second entry");
   files = await folder(page);
   const backup = JSON.parse(files[todayFile]);
-  check(backup[T].length === 2 && backup._docket.version === 2, "the file is a normal JSON backup, up to date");
+  check(backup[T].length === 2 && backup._docket.version === 3, "the file is a normal JSON backup, up to date");
   check(JSON.stringify(backup[T]) === JSON.stringify((await state(page)).tasks[T]), "…exactly what's saved");
 
   // the folder is remembered next time
@@ -108,7 +108,7 @@ test("back up to a folder automatically after every change", async ({ page }) =>
   check(await page.isVisible("#autoOnBtn") && !(await page.isVisible("#autoStat")), "Turn off goes back to the offer");
   check((await page.textContent("#toast")).includes("stay there"), "…and says the files stay");
   await page.waitForFunction(() => new Promise((ok) => {
-    const o = indexedDB.open("docket", 1);
+    const o = indexedDB.open("docket");
     o.onsuccess = () => { const r = o.result.transaction("kv").objectStore("kv").get("backupDir"); r.onsuccess = () => { o.result.close(); ok(!r.result); }; };
   }));
   await page.reload();
@@ -149,4 +149,44 @@ test("browsers without folder access don't offer it", async ({ page }) => {
   await page.goto("/");
   check(!(await page.isVisible("#autoBackup")), "no auto-backup option");
   check(await page.isVisible("#exportBtn"), "export and import are still there");
+});
+
+test("auto-backup keeps each photo once, in a photos folder beside the backups", async ({ page }) => {
+  await seed(page, { "track.tasks.v1": { [T]: [{ id: "a", text: "Fitted kitchen units" }] } });
+  await usePicker(page);
+  await page.goto("/");
+  await page.click("#autoOnBtn");
+  await page.waitForSelector("#autoStat.on");
+
+  const b64 = await page.evaluate(() => {
+    const cv = document.createElement("canvas");
+    cv.width = 600; cv.height = 400;
+    cv.getContext("2d").fillRect(0, 0, 600, 400);
+    return cv.toDataURL("image/jpeg").split(",")[1];
+  });
+  await page.locator("#itemList li.entry").hover();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click("#itemList li.entry .icon.cam")]);
+  await chooser.setFiles({ name: "site.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
+  const id = await expect.poll(async () => ((await state(page)).tasks[T][0].photos || [])[0]).toBeTruthy().then(async () => (await state(page)).tasks[T][0].photos[0]);
+
+  const photosFolder = () => page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Docket backups");
+    let dir;
+    try { dir = await root.getDirectoryHandle("photos"); } catch { return []; }
+    const out = [];
+    const it = dir.values();
+    for (let r = await it.next(); !r.done; r = await it.next()) out.push(r.value.name + ":" + (await r.value.getFile()).size);
+    return out;
+  });
+  await expect.poll(photosFolder, { timeout: 8000 }).toHaveLength(1);
+  const [entry] = await photosFolder();
+  check(entry.startsWith(id + ".jpg:") && +entry.split(":")[1] > 500, "the photo is written as photos/<id>.jpg");
+  const files = await folder(page);
+  check(!files[todayFile].includes("_photos") && files[todayFile].includes(id), "the dated backup names the photo but doesn't carry it");
+
+  // more changes don't write it again (or anything else into photos/)
+  await page.fill("#newItem", "Another entry");
+  await page.press("#newItem", "Enter");
+  await expect.poll(async () => (await folder(page))[todayFile], { timeout: 8000 }).toContain("Another entry");
+  check((await photosFolder()).length === 1, "each photo is written once");
 });

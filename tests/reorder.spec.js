@@ -2,7 +2,7 @@
 "use strict";
 
 const { test, devices } = require("@playwright/test");
-const { check, iso, seed, state } = require("./helpers");
+const { check, iso, seed, state, settle } = require("./helpers");
 
 const T = iso(0);
 const P = new Date().getDate() > 1 ? iso(-1) : iso(1); // another day in this month
@@ -26,6 +26,7 @@ test("drag and keyboard reorder a day, and the new order sticks", async ({ page 
   page.on("pageerror", (e) => errors.push(e.message));
   await seed(page, seedData());
   await page.goto("/");
+  await settle(page); // the rows ease in; measure them once they've landed
 
   // drag Charlie onto the top half of Alpha → it goes above
   await row(page, "Charlie").dragTo(row(page, "Alpha"), { targetPosition: { x: 200, y: 6 } });

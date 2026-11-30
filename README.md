@@ -12,7 +12,7 @@ It comes two ways, from the same code:
 ## Features
 
 - **Daily log.** Type what you did and press Enter. Day, Week and Month views, a 14-day activity chart, and stat tiles that open the week or month with a click.
-- **Jobs.** Set a job once and log several entries against it. Each entry shows its job, and the **Job view** gathers everything on a job across every day, with totals. **Copy Job** gives you an invoice-ready list.
+- **Jobs.** Pick a job from the Job dropdown (or type a new one) and log several entries against it. Each entry shows its job, and the **Job view** gathers everything on a job across every day, with totals. **Copy Job** gives you an invoice-ready list.
 - **Uses the whole screen.** On a PC, your lists sit on the left, the log fills the middle, and the Wishlist has its own panel on the right. Smaller screens fold neatly into fewer columns.
 - **Wishlist and Recurring.** Queue things to do, or keep often-repeated tasks. Both can carry a job, and logging one (↳ or drag) carries the job onto the entry.
 - **Recurring tasks on a schedule.** Tick the days a task is due (a Friday timesheet, weekday site checks) and it's offered under **Due today** at the top of today's log: one click logs it, ✕ skips it for the day.
@@ -21,6 +21,10 @@ It comes two ways, from the same code:
 - **Reports for the paperwork.** **Reports** (or `R`) pulls out any stretch of the log — last week, last month, this year or your own dates — for every job, one job, or entries with none. Print it, copy it as text, or save it as a sheet for Excel with one row per entry.
 - **Two print styles.** *Glass* is Docket's dark look, best saved as a PDF. *Paper* is white and ink-friendly, best for a printer. Docket remembers which you use.
 - **Paste a whole list.** Paste several lines into the empty entry box and each becomes its own entry, on the job in the Job box. Bullets and numbering are dropped, and Undo takes the whole paste back. Works in the Wishlist and Recurring boxes too.
+- **Tags.** Type `#install`, `#admin` or any `#word` in an entry. The **Tags** list counts them; click one (or a tag in an entry) for the **Tag view**: that kind of work across every job, with Copy and Print. Reports filter by tag too. Tags live in the entry text, so every backup, CSV and search already carries them.
+- **Quick add.** Under the entry box, chips offer what you've logged on two or more days in the last four months, on jobs still going. One tap logs it on the open day with its job; ✕ stops one being suggested. Nothing to set up.
+- **Photos on entries.** The camera on an entry takes or picks photos (up to 10 an entry), shrunk to 1600 px and kept on the device in IndexedDB. Thumbnails sit under the entry; the viewer steps through, saves a copy or removes one (with Undo). Export JSON includes the photos; auto-backup writes each once to a `photos` folder.
+- **Reminders.** Turn on **Remind me at** under Recurring: on days a recurring task is due, Docket nudges you at that time — a system notification when it's in the background, a message when you're looking. Docket has no server, so this only works **while Docket is open** (a tab, minimised, or the installed app).
 - **Docket at a glance.** The ✦ button opens a short, designed overview of every feature and the roadmap. **Download PDF** saves it to keep, print or send to a client or colleague. See [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Search everything.** `/` or Ctrl+K finds any entry, job, wishlist or recurring item — by words, job or date — and jumps straight to it.
 - **Reorder anywhere.** Drag entries up or down in the Day, Week or Job view, or use ↑ ↓ on the keyboard; touch screens get ▲ ▼ buttons. Copies and exports follow your order.
@@ -32,9 +36,9 @@ It comes two ways, from the same code:
 - **Glass.** Frosted, translucent panels floating over a deep aurora of cool colour, with one orange accent. The same on every device, day or night, with no theme to choose. Devices set to *reduce transparency* get the same layout on solid surfaces.
 - **Copy to clipboard.** Copy the open day, week, month or job as a dated bulleted list, or just the lines.
 - **Undo** for deletes, moves, links, archiving, skips, imports and **Clear data** — the button, or Ctrl+Z for a minute afterwards.
-- **Import and export.** JSON is the exact backup. CSV opens in Excel. Both carry everything, including jobs, archived jobs and recurring schedules. See [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md).
+- **Import and export.** JSON is the exact backup, photos included. CSV opens in Excel and carries everything except photos, including jobs, archived jobs and recurring schedules. See [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md).
 - **Backup reminder.** Shows when you last exported, and nudges you when it's been a while and the log has changed.
-- **Automatic backup to a folder** (Chrome and Edge on a computer). Pick a folder once and every change is saved there as a dated JSON backup, keeping the newest 30.
+- **Automatic backup to a folder** (Chrome and Edge on a computer). Pick a folder once and every change is saved there as a dated JSON backup, keeping the newest 30. Photos go in a `photos` folder beside them, each written once.
 - **Keyboard shortcuts.** `/` search, `←` `→` move, `T` today, `D` `W` `M` views, `N` new entry, `J` job, `C` copy, `R` reports, `Ctrl+P` print a report, `Ctrl+Z` undo, `Esc` leave a box, `?` guide.
 - **Built-in guide.** It opens on first use, and the **?** button brings it back. Every control explains itself on hover or keyboard focus.
 
@@ -44,7 +48,7 @@ It comes two ways, from the same code:
 
 ## Your data
 
-- Docket saves to the browser's local storage as you type. There's no account and no cloud copy.
+- Docket saves to the browser's local storage as you type. Photos, which are too big for it, go in the browser's IndexedDB on the same device. There's no account and no cloud copy.
 - Data belongs to **one browser on one device**. The installed app and the standalone file each keep their own. To move between them, or to a new computer, use **Export JSON** in one and **Import JSON** in the other.
 - Clearing the browser's site data erases the log, so keep backups. In Chrome and Edge on a computer, **Back up automatically to a folder** does it for you: pick a folder once (OneDrive or Dropbox gives you an off-computer copy) and Docket writes `docket-backup-YYYY-MM-DD.json` there after every change, keeping the newest 30. Elsewhere, use **Export JSON** now and then. The **Backup & data** section shows when you last exported and reminds you when it's been two weeks and the log has changed.
 - Docket asks the browser to keep its storage **persistent**, so it isn't cleared to free space.
@@ -55,6 +59,7 @@ It comes two ways, from the same code:
 - **Two tabs open?** They stay in step: a change in one shows up in the other, so neither overwrites the other's work.
 - **Storage blocked** (some private windows, site data turned off)? Docket still works, marks itself **Not saved**, and tells you to export before closing.
 - **Damaged data**, from a hand-edited file for example, is repaired on load rather than breaking the app. The original is kept under a `.before-repair` key. See [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md).
+- **Photos take space.** Each is about 150–400 KB after shrinking. A JSON backup with photos grows accordingly (imports accept up to 250 MB). To restore an auto-backup folder with photos, choose the backup file **and** the files in its `photos` folder together in **Import JSON**.
 - **Undo is safe:** it only works while nothing has changed since, so it can never throw away newer work.
 
 ## Accessibility

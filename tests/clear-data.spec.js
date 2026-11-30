@@ -30,7 +30,7 @@ test('Clear data, Undo, and clear → re-import round trips', async ({ page }) =
   const [dj] = await Promise.all([page.waitForEvent('download'), page.click('#exportBtn')]);
   const json = fs.readFileSync(await dj.path(), 'utf8');
   const J = JSON.parse(json);
-  check(J._jobs.length === 3 && J._wishlist.length === 1 && J._recurring.length === 2 && J._docket.version === 2, 'JSON has jobs, wishlist, recurring, format tag');
+  check(J._jobs.length === 3 && J._wishlist.length === 1 && J._recurring.length === 2 && J._docket.version === 3, 'JSON has jobs, wishlist, recurring, format tag');
   const [dc] = await Promise.all([page.waitForEvent('download'), page.click('#csvExportBtn')]);
   const csv = fs.readFileSync(await dc.path(), 'utf8');
   check(/\r\n,,Garden shed$/.test(csv), 'CSV keeps job with no entries as job-only row');

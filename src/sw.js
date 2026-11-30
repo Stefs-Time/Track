@@ -64,3 +64,15 @@ self.addEventListener("fetch", (event) => {
     }))
   );
 });
+
+// A reminder notification (see "reminders" in app.js) opens Docket: the
+// window already open if there is one, otherwise a new one.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      const win = wins.find((w) => "focus" in w);
+      return win ? win.focus() : self.clients.openWindow("./");
+    })
+  );
+});

@@ -7,13 +7,14 @@ used to move that data around, and the storage layout behind them.
 ## JSON backup (Export JSON / Import JSON)
 
 The complete, exact backup: log, jobs, wishlist and recurring tasks, with
-every job link. Use it to move between browsers, computers, or between the
+every job link, and the photos on entries. Use it to move between browsers, computers, or between the
 installed app and the standalone file.
 
 ```json
 {
   "2026-10-05": [
-    { "id": "1759650000000-ab12c", "text": "Installed blinds, lounge", "job": "1759640000000-xy98z" },
+    { "id": "1759650000000-ab12c", "text": "Installed blinds, lounge #install", "job": "1759640000000-xy98z",
+      "photos": ["p1759650000500-kk3j2"] },
     { "id": "1759650000001-cd34e", "text": "Admin and emails" }
   ],
   "_jobs": [
@@ -26,7 +27,10 @@ installed app and the standalone file.
   "_recurring": [
     { "id": "1759650000003-gh78i", "text": "Timesheet", "days": [5] }
   ],
-  "_docket": { "version": 2, "exported": "2026-10-05T14:03:11.000Z" }
+  "_photos": {
+    "p1759650000500-kk3j2": { "type": "image/jpeg", "w": 1600, "h": 1200, "data": "/9j/4AAQ…", "thumb": "/9j/4AAQ…" }
+  },
+  "_docket": { "version": 3, "exported": "2026-10-05T14:03:11.000Z" }
 }
 ```
 
@@ -39,12 +43,21 @@ installed app and the standalone file.
   work is untouched. Absent means active.
 - `days` on a recurring task lists the weekdays it's due, `0` = Sunday …
   `6` = Saturday, sorted. Absent means no schedule.
-- `_docket.version` is the format version. Version 1 backups (from before
-  jobs) have no `_jobs` and no `job` fields, and still import.
+- `photos` on an entry lists its photos' ids (`p` followed by 4–40 letters,
+  digits, `-` or `_`), at most 10, in order. Optional.
+- `_photos` holds the pictures: per id, the `type` (`image/jpeg`, `image/png`
+  or `image/webp`), the size in pixels, and the picture (`data`) and a small
+  thumbnail (`thumb`), each base64-encoded. Export JSON writes it; automatic
+  backups leave it out (see below). Optional on import: an entry whose photo
+  isn't in the file, or already on the device, shows it as missing.
+- **Tags** are `#words` in an entry's `text` — nothing separate is stored.
+- `_docket.version` is the format version. Version 3 added `photos` and
+  `_photos`; version 2 files have neither. Version 1 backups (from before
+  jobs) have no `_jobs` and no `job` fields. All of them still import.
 
-**Importing merges.** Nothing already there is removed or overwritten. Files
-over 25 MB are refused before they're read: years of entries come to a few
-MB, so a file that size is the wrong file.
+**Importing merges.** Nothing already there is removed or overwritten. JSON
+files over 250 MB (backups carry photos) and CSV files over 25 MB are refused
+before they're read.
 
 - Jobs merge **by name** (case-insensitive). The backup's job ids are mapped
   onto the local ones.
@@ -59,14 +72,23 @@ MB, so a file that size is the wrong file.
   it, so restoring an old backup never hides a job you're using.
 - A recurring task's `days` are filled in only where the local task has no
   schedule of its own.
+- An entry's photos are added to the matching local entry (duplicate or not),
+  up to 10, and the pictures in `_photos` are stored on the device.
+- Picture files can be chosen together with the backup in Import JSON. A file
+  named like a Docket photo (`<id>.jpg`, `.png` or `.webp`) is stored under
+  that id; other pictures are skipped. That's how an automatic backup
+  folder's photos come back.
 
 Automatic backups to a folder (Chrome and Edge) are this same format, written
-to `docket-backup-YYYY-MM-DD.json` after each change. The newest 30 such files
-are kept; other files in the folder are never touched.
+to `docket-backup-YYYY-MM-DD.json` after each change, without `_photos`. The
+newest 30 such files are kept; other files in the folder are never touched.
+Each photo is written once to `photos/<id>.jpg` in the same folder and never
+removed by Docket.
 
 ## CSV (Export CSV / Import CSV)
 
-For spreadsheets. One item per row: **Date, Task, Job, Repeats**.
+For spreadsheets. One item per row: **Date, Task, Job, Repeats**. Photos
+aren't carried — use the JSON backup for those.
 
 ```csv
 Date,Task,Job,Repeats
@@ -146,7 +168,11 @@ rename to Docket keeps loading.
 | `track.printstyle.v1` | `paper` when the ink-friendly print style is chosen; absent means Glass |
 | `track.persist.v1` | Whether persistent storage was requested: `asked`, `granted` or `declined` |
 | `track.skipped.v1` | Recurring tasks skipped today: `{ "day": "YYYY-MM-DD", "ids": [...] }`; ignored once the day has passed |
-| IndexedDB `docket` → `kv` → `backupDir` | The folder chosen for automatic backups (a browser folder handle; it can't live in `localStorage`) |
+| `track.phrases.hidden.v1` | Quick add suggestions turned off with ✕: a list of `"<words, lower case>\u0001<job id>"` keys (newest 300) |
+| `track.reminders.v1` | Reminders: `{ "on": true, "time": "HH:MM" }` |
+| `track.reminded.v1` | The day (`YYYY-MM-DD`) the last reminder was given, so it comes once a day |
+| IndexedDB `docket` (version 2) → `kv` → `backupDir` | The folder chosen for automatic backups (a browser folder handle; it can't live in `localStorage`) |
+| IndexedDB `docket` → `photos` | Photos, by `id`: `{ id, type, w, h, at, data, thumb }`, `data` and `thumb` as bytes. A photo no entry points at is removed when Docket starts, once it's over an hour old |
 | `<key>.before-repair` | The original text of a store that had to be repaired on load (see below) |
 
 ## Validation and repair
@@ -157,6 +183,7 @@ Every record is checked when Docket loads:
 - A day key must be a real date in `YYYY-MM-DD` form (`2026-02-30` is dropped, not shown as 2 March) and hold a list. JSON imports skip such days too.
 - A job needs a name. A missing colour, or one outside 0–7, is given a free colour. `archived` is kept only when it's `true`.
 - A recurring task's `days` keeps whole numbers 0–6, once each, sorted; an empty list means no schedule.
+- An entry's `photos` keeps valid ids, once each, at most 10; an empty list is dropped.
 
 Anything else is dropped. If any record changed, the store's original text is first saved under `<key>.before-repair` (one slot per store, replaced by the next repair). Then the cleaned data is saved and a message says so. Text that isn't valid JSON at all is kept the same way, and the store starts empty.
 

@@ -9,6 +9,15 @@ if you change it here, change it there too: the markup is between the
 A roadmap is a plan, not a promise: what comes first may change as we learn
 what helps most.
 
+## New — just arrived in 3.5
+
+| Feature | What it does |
+|---|---|
+| **Photos on entries** | Snap the work on site and keep it with the entry — in your backups too. |
+| **Reminders** | A nudge at your chosen time when a recurring task is due (while Docket is open). |
+| **Quick add** | What you log every week, learnt from your log and one tap away. |
+| **Tags & filters** | Type #install or #admin; see that work across every job, in reports too. |
+
 ## Now — being designed
 
 | Feature | What it does |
@@ -19,12 +28,7 @@ what helps most.
 
 ## Next — coming after
 
-| Feature | What it does |
-|---|---|
-| **Photos on entries** | Snap the work on site and keep it with the day. |
-| **Reminders** | A nudge when a recurring task is due. |
-| **Quick phrases** | Save the entries you type every week and add them in one tap. |
-| **Tags & filters** | Slice the log by type of work, across every job. |
+Nothing scheduled yet: the four features that were here shipped in 3.5.
 
 ## Later — on the horizon
 
@@ -43,5 +47,9 @@ what helps most.
 - **Sync** and **Team mode** are the first features that need a server to
   hold data, and accounts. That ends "nothing leaves your device", so they
   must stay optional, with the data encrypted before it leaves.
-- **Reminders** while Docket is closed need push notifications, which need
-  a server and the installed app.
+- **Reminders while Docket is closed** (3.5 reminds only while it's open)
+  need push notifications, which need a server holding a subscription per
+  device. Like Sync, that ends "nothing leaves your device", so it waits for
+  the same decision.
+- **Photos** live in IndexedDB on one device. Sync would have to move them
+  too, and they're most of the data by size.

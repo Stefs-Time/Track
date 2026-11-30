@@ -11,7 +11,8 @@ module.exports = [
   {
     // the app: a classic browser script (no modules), one IIFE
     files: ["src/app.js"],
-    languageOptions: { ecmaVersion: 2017, sourceType: "script", globals: globals.browser },
+    // 2018 for Unicode property escapes in the #tag pattern (every supported browser has them)
+    languageOptions: { ecmaVersion: 2018, sourceType: "script", globals: globals.browser },
     rules: {
       "no-inner-declarations": "off",
       // storage and clipboard calls can throw where the failure is expected and
