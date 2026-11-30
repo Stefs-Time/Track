@@ -440,7 +440,9 @@
     archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
     restore: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
-    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'
+    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>'
   };
   // Each icon is parsed once; every button gets a cheap copy of it.
   var iconTemplates = {};
@@ -453,6 +455,252 @@
     }
     return iconTemplates[name].cloneNode(true);
   }
+
+  // ---------- job dropdown ----------
+  // Every Job box is a real dropdown. Clicking it (or its ▾, ↓ or Alt+↓)
+  // lists every job — most recently worked first, "No job" at the top —
+  // whatever is already in the box. Typing narrows the list and offers to
+  // start a new job with that name. ↑ ↓ move, Enter picks, Esc closes.
+  // One menu (#jobMenu) serves every box, so it is never clipped by a card.
+  var jobChoices = []; // active jobs in menu order; renderJobs keeps it fresh
+  var jobPicker = (function () {
+    var menu = null;
+    var input = null, wrap = null, opts = null;
+    var rows = [], active = -1, filtering = false, picking = false;
+
+    function el() { return menu || (menu = $("jobMenu")); }
+    function isOpenFor(inp) { return input === inp && !el().hidden; }
+
+    function buildRows() {
+      var q = filtering ? cleanJobName(input.value) : "";
+      var ql = q.toLowerCase();
+      var list = [];
+      if (ql === "") list.push({ name: "", label: "No job", none: true });
+      jobChoices.forEach(function (j) {
+        if (ql === "" || j.text.toLowerCase().indexOf(ql) !== -1) list.push({ name: j.text, label: j.text, id: j.id });
+      });
+      if (ql !== "") {
+        var known = jobByName(q);
+        if (known && known.archived) list.push({ name: known.text, label: known.text, id: known.id, note: "archived — picking it brings it back" });
+        else if (!known) list.push({ name: q, label: "New job “" + q + "”", create: true });
+      }
+      return list;
+    }
+
+    function render() {
+      var m = el();
+      if (!input || m.hidden) return;
+      rows = buildRows();
+      var current = jobByName(input.value);
+      var currentName = current ? current.text : (cleanJobName(input.value) === "" ? "" : null);
+      if (active >= rows.length) active = rows.length - 1;
+      m.innerHTML = "";
+      rows.forEach(function (r, i) {
+        var li = document.createElement("li");
+        li.id = "jobopt-" + i;
+        li.className = "jobopt" + (r.none ? " none" : "") + (r.create ? " create" : "") + (i === active ? " active" : "");
+        li.setAttribute("role", "option");
+        var sel = !r.create && currentName !== null && r.name === currentName;
+        li.setAttribute("aria-selected", sel ? "true" : "false");
+        if (r.name) li.dataset.job = r.name;
+        if (r.create) {
+          li.appendChild(icon("plus"));
+        } else {
+          var dot = document.createElement("span");
+          dot.className = "dot";
+          if (r.id) tintJob(dot, r.id);
+          li.appendChild(dot);
+        }
+        var n = document.createElement("span");
+        n.className = "jn";
+        n.textContent = r.label;
+        li.appendChild(n);
+        if (r.note) {
+          var note = document.createElement("span");
+          note.className = "note";
+          note.textContent = r.note;
+          li.appendChild(note);
+        }
+        if (sel) { var ck = icon("check"); ck.classList.add("ck"); li.appendChild(ck); }
+        li.addEventListener("mousedown", function (e) { e.preventDefault(); }); // keep focus in the box
+        li.addEventListener("mousemove", function () { if (active !== i) setActive(i); });
+        li.addEventListener("click", function () { pick(i); });
+        m.appendChild(li);
+      });
+      if (jobChoices.length === 0 && !filtering) {
+        var hint = document.createElement("li");
+        hint.className = "hint";
+        hint.setAttribute("role", "presentation");
+        hint.textContent = "No jobs yet — type a name to start one";
+        m.appendChild(hint);
+      }
+      if (active >= 0) input.setAttribute("aria-activedescendant", "jobopt-" + active);
+      else input.removeAttribute("aria-activedescendant");
+      place();
+    }
+
+    function setActive(i) {
+      var m = el();
+      var prev = m.querySelector(".jobopt.active");
+      if (prev) prev.classList.remove("active");
+      active = i;
+      var li = $("jobopt-" + i);
+      if (li) {
+        li.classList.add("active");
+        li.scrollIntoView({ block: "nearest" });
+        input.setAttribute("aria-activedescendant", li.id);
+      } else {
+        input.removeAttribute("aria-activedescendant");
+      }
+    }
+
+    // Under the box, or above it when there isn't room below.
+    function place() {
+      var m = el();
+      if (!wrap || m.hidden) return;
+      var r = wrap.getBoundingClientRect();
+      var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      var w = Math.min(Math.max(r.width, 240), vw - 16);
+      m.style.width = w + "px";
+      m.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + "px";
+      var below = vh - r.bottom - 12, above = r.top - 12;
+      if (below < 180 && above > below) {
+        m.style.top = "";
+        m.style.bottom = (vh - r.top + 6) + "px";
+        m.style.maxHeight = Math.min(320, above) + "px";
+      } else {
+        m.style.bottom = "";
+        m.style.top = (r.bottom + 6) + "px";
+        m.style.maxHeight = Math.min(320, below) + "px";
+      }
+    }
+
+    function open(inp, filter) {
+      if (input !== inp) close();
+      input = inp;
+      wrap = inp._jobWrap;
+      opts = inp._jobOpts || {};
+      filtering = !!filter;
+      el().hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      if (wrap) wrap.classList.add("open");
+      if (!filter) {
+        // start on the job that's already chosen, like a select
+        var cur = jobByName(input.value);
+        rows = buildRows();
+        active = -1;
+        for (var i = 0; i < rows.length; i++) if (rows[i].name === (cur ? cur.text : "")) { active = i; break; }
+      } else {
+        active = -1;
+      }
+      render();
+      if (active >= 0) setActive(active);
+    }
+
+    function close() {
+      var m = el();
+      if (input) {
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+      }
+      if (wrap) wrap.classList.remove("open");
+      m.hidden = true;
+      m.innerHTML = "";
+      rows = [];
+      active = -1;
+    }
+
+    function pick(i) {
+      var r = rows[i];
+      var inp = input, o = opts;
+      if (!r || !inp) return;
+      close();
+      picking = true;
+      inp.value = r.name;
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      picking = false;
+      if (o.next) o.next(); else inp.focus();
+    }
+
+    function move(step) {
+      if (!rows.length) return;
+      var i = active + step;
+      if (i < 0) i = rows.length - 1;
+      if (i >= rows.length) i = 0;
+      setActive(i);
+    }
+
+    function attach(inp, w, o) {
+      inp._jobWrap = w;
+      inp._jobOpts = o || {};
+      inp.setAttribute("role", "combobox");
+      inp.setAttribute("aria-autocomplete", "list");
+      inp.setAttribute("aria-haspopup", "listbox");
+      inp.setAttribute("aria-expanded", "false");
+      inp.setAttribute("aria-controls", "jobMenu");
+      w.classList.add("haspick");
+
+      var t = document.createElement("button");
+      t.type = "button";
+      t.className = "jobtoggle";
+      t.tabIndex = -1; // the box itself is the keyboard stop; ↓ opens it
+      t.setAttribute("aria-label", "Show all jobs");
+      t.appendChild(icon("chevron"));
+      t.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      t.addEventListener("click", function () {
+        if (isOpenFor(inp)) { close(); return; }
+        inp.focus();
+        open(inp, false);
+      });
+      w.appendChild(t);
+
+      inp.addEventListener("click", function () { if (!isOpenFor(inp)) open(inp, false); });
+      inp.addEventListener("input", function () {
+        if (picking) return;
+        if (isOpenFor(inp) && filtering) render(); else open(inp, true);
+      });
+      inp.addEventListener("blur", function () { if (input === inp) close(); });
+      // registered before any other key handler on the box, so a key the
+      // menu uses stops here
+      inp.addEventListener("keydown", function (e) {
+        var isOpen = isOpenFor(inp);
+        var handled = false;
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          if (e.altKey) { if (isOpen) close(); else open(inp, false); }
+          else if (!isOpen) { open(inp, false); if (active < 0) setActive(0); }
+          else move(e.key === "ArrowDown" ? 1 : -1);
+          handled = true;
+        } else if (e.key === "Enter" && isOpen && active >= 0) {
+          pick(active);
+          handled = true;
+        } else if (e.key === "Escape" && isOpen) {
+          close();
+          handled = true;
+        } else if (e.key === "Tab" && isOpen) {
+          close();
+        } else if (e.key === "Enter" && isOpen) {
+          close(); // nothing highlighted: the box's own Enter carries on
+        }
+        if (handled) { e.preventDefault(); e.stopImmediatePropagation(); }
+      });
+    }
+
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", function (e) {
+      if (el().hidden) return;
+      if (e.target === el()) return; // scrolling the menu itself
+      place();
+    }, true);
+
+    return {
+      attach: attach,
+      open: open,
+      close: close,
+      render: render,
+      get input() { return el().hidden ? null : input; }
+    };
+  })();
 
   // The small job tag on an entry; clicking it opens everything on that job.
   function jobPill(entry) {
@@ -1324,7 +1572,6 @@
     jobWrap.appendChild(icon("job"));
     var jobInput = document.createElement("input");
     jobInput.type = "text";
-    jobInput.setAttribute("list", "jobOptions");
     jobInput.maxLength = JOB_MAX;
     jobInput.placeholder = "No job";
     jobInput.autocomplete = "off";
@@ -1332,6 +1579,7 @@
     jobInput.setAttribute("aria-label", "Job for this entry");
     jobWrap.dataset.tip = "The job this entry belongs to — pick one, type a new name, or leave empty";
     jobWrap.appendChild(jobInput);
+    jobPicker.attach(jobInput, jobWrap);
 
     var dateInput = document.createElement("input");
     dateInput.type = "date";
@@ -1522,20 +1770,14 @@
     if (archivedN === 0) showArchived = false;
     $("jobCount").textContent = active.length ? "· " + active.length : "";
 
-    var opts = $("jobOptions");
-    opts.innerHTML = "";
     var sorted = jobs.slice().sort(function (a, b) {
       if (!a.archived !== !b.archived) return a.archived ? 1 : -1;
       var la = stats[a.id] ? stats[a.id].last : "", lb = stats[b.id] ? stats[b.id].last : "";
       if (la !== lb) return la < lb ? 1 : -1;
       return a.text.localeCompare(b.text);
     });
-    sorted.forEach(function (j) {
-      if (j.archived) return;
-      var o = document.createElement("option");
-      o.value = j.text;
-      opts.appendChild(o);
-    });
+    jobChoices = sorted.filter(function (j) { return !j.archived; });
+    if (jobPicker.input) jobPicker.render();
 
     var ul = $("jobList");
     ul.innerHTML = "";
@@ -1749,9 +1991,10 @@
   // matches an existing job whatever the case, and ✕ clears it. The boxes
   // are registered so a rename or delete reaches all of them.
   var jobBoxes = {};
-  function registerJobBox(key, input, wrap, clearBtn, tips) {
+  function registerJobBox(key, input, wrap, clearBtn, tips, next) {
     var box = { input: input, wrap: wrap, tips: tips };
     jobBoxes[key] = box;
+    jobPicker.attach(input, wrap, { next: next });
     input.addEventListener("input", function () { syncJobInput(box); });
     input.addEventListener("change", function () { syncJobInput(box); });
     input.addEventListener("blur", function () {
@@ -2114,13 +2357,13 @@
     jobWrap.appendChild(icon("job"));
     var jobInput = document.createElement("input");
     jobInput.type = "text";
-    jobInput.setAttribute("list", "jobOptions");
     jobInput.maxLength = JOB_MAX;
     jobInput.placeholder = "No job";
     jobInput.autocomplete = "off";
     jobInput.value = jobName(item);
     jobInput.setAttribute("aria-label", "Job for this " + QUEUE[kind].noun);
     jobWrap.appendChild(jobInput);
+    jobPicker.attach(jobInput, jobWrap);
 
     // recurring tasks can repeat on chosen weekdays
     var picked = (item.days || []).slice();
@@ -3008,15 +3251,15 @@
   registerJobBox("main", $("newJob"), $("jobWrap"), $("jobClear"), {
     empty: "Job — entries you add go against it, and it stays set so you can log several in a row. Shortcut: J",
     set: "New entries go against"
-  });
+  }, function () { $("newItem").focus(); });
   registerJobBox("w", $("wishJob"), $("wishJobWrap"), $("wishJobClear"), {
     empty: "Job for new wishlist items (optional) — it stays set for the next one",
     set: "New wishlist items go against"
-  });
+  }, function () { $(QUEUE.w.input).focus(); });
   registerJobBox("r", $("recJob"), $("recJobWrap"), $("recJobClear"), {
     empty: "Job for new recurring tasks (optional) — it stays set for the next one",
     set: "New recurring tasks go against"
-  });
+  }, function () { $(QUEUE.r.input).focus(); });
   // Enter in a list's job box adds what's typed, or moves on to typing it.
   ["w", "r"].forEach(function (kind) {
     var input = $(QUEUE[kind].input);
@@ -3962,6 +4205,7 @@
         if (view !== "day") setView("day");
         $("newJob").focus();
         $("newJob").select();
+        jobPicker.open($("newJob"), false);
         break;
       case "c": case "C": copyView(true); break;
       case "r": case "R": e.preventDefault(); openReport(); break;

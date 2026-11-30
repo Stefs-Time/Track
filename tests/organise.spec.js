@@ -24,7 +24,15 @@ function seedData() {
   };
 }
 const jobRow = (page, id) => page.locator(`#jobList li[data-job="${id}"]`);
-const jobOptions = (page) => page.$$eval("#jobOptions option", (os) => os.map((o) => o.value));
+// what the Job dropdowns list: open the Wishlist's (it shows in every view)
+// with its ▾, read it, close it again
+const jobOptions = async (page) => {
+  await page.click("#newWish");
+  await page.click("#wishJobWrap .jobtoggle");
+  const names = await page.$$eval("#jobMenu [role=option][data-job]", (os) => os.map((o) => o.dataset.job));
+  await page.keyboard.press("Escape");
+  return names;
+};
 
 test("archive a finished job, find it again, and bring it back", async ({ page }) => {
   const errors = [];

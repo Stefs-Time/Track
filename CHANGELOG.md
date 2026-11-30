@@ -2,6 +2,17 @@
 
 All notable changes to Docket. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **Job boxes are real dropdowns.** Every Job box — when logging, on the
+  Wishlist and Recurring lists, and when editing an entry — now opens a
+  Docket-styled list of every job (with its colour, most recent work first,
+  and *No job* at the top) instead of the browser's suggestion list, which only
+  showed names matching what was already typed. Click the box or its ▾, or
+  press ↓; ↑ ↓ and Enter pick, Esc closes. Typing still narrows the list, and
+  offers *New job “…”* for a name that isn't a job yet.
+
 ## [3.4.0] — 2026-11-17
 
 ### Added

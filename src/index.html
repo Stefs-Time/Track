@@ -61,7 +61,7 @@
         <button id="addRecBtn" data-tip="Add a recurring task" aria-label="Add a recurring task">+</button>
         <div class="jobwrap" id="recJobWrap">
           <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span>
-          <input type="text" id="recJob" list="jobOptions" placeholder="Job (optional)" autocomplete="off" maxlength="60" aria-label="Job for new recurring items (optional)">
+          <input type="text" id="recJob" placeholder="Job (optional)" autocomplete="off" maxlength="60" aria-label="Job for new recurring items (optional)">
           <button type="button" class="jobclear" id="recJobClear" data-tip="Stop adding to this job" aria-label="Clear job"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button>
         </div>
       </div>
@@ -128,7 +128,7 @@
       <div class="addcard">
         <div class="jobwrap" id="jobWrap" data-tip="Job — entries you add go against it, and it stays set so you can log several in a row. Shortcut: J">
           <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span>
-          <input type="text" id="newJob" list="jobOptions" placeholder="Job (optional)" autocomplete="off" maxlength="60" aria-label="Job for new entries (optional)">
+          <input type="text" id="newJob" placeholder="Job (optional)" autocomplete="off" maxlength="60" aria-label="Job for new entries (optional)">
           <button type="button" class="jobclear" id="jobClear" data-tip="Stop logging against this job" aria-label="Clear job"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button>
         </div>
         <div class="inwrap">
@@ -155,7 +155,6 @@
     <div class="weekview" id="weekView" style="display:none"></div>
 
     <div class="jobview" id="jobView" style="display:none"></div>
-    <datalist id="jobOptions"></datalist>
 
     <div class="monthview" id="monthView" style="display:none">
       <div class="view-sum"><span id="monthSum"></span><span class="mlegend" aria-hidden="true">less <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i> more</span></div>
@@ -173,7 +172,7 @@
         <button id="addWishBtn" data-tip="Add to the wishlist" aria-label="Add to the wishlist">+</button>
         <div class="jobwrap" id="wishJobWrap">
           <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span>
-          <input type="text" id="wishJob" list="jobOptions" placeholder="Job (optional)" autocomplete="off" maxlength="60" aria-label="Job for new wishlist items (optional)">
+          <input type="text" id="wishJob" placeholder="Job (optional)" autocomplete="off" maxlength="60" aria-label="Job for new wishlist items (optional)">
           <button type="button" class="jobclear" id="wishJobClear" data-tip="Stop adding to this job" aria-label="Clear job"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button>
         </div>
       </div>
@@ -600,6 +599,7 @@ Archived,,Garden shed</pre>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div class="printreport" id="printReport"></div>
 
+  <ul class="jobmenu" id="jobMenu" role="listbox" aria-label="Jobs" hidden></ul>
 <script src="app.js"></script>
 </body>
 </html>
