@@ -33,8 +33,8 @@ test("open it from the header or the guide, read it, and download the PDF", asyn
   const ov = page.locator("#overview");
   check(await ov.locator(".ov-page").count() === 4, "four pages: cover, two of features, roadmap");
   check(await ov.locator(".ov-kicker .ov-ver").textContent() === "v" + version, "the cover shows this version");
-  check(await ov.locator(".ov-feats li").count() === 20, "twenty features");
-  check(JSON.stringify(await ov.locator(".ov-stage").allTextContents()) === JSON.stringify(["Now", "Next", "Later"]), "a Now / Next / Later roadmap");
+  check(await ov.locator(".ov-feats li").count() === 23, "twenty-three features");
+  check(JSON.stringify(await ov.locator(".ov-stage").allTextContents()) === JSON.stringify(["New", "Now", "Later"]), "a New / Now / Later roadmap");
   check(await ov.locator(".ov-col li").count() === 11, "with its eleven plans");
 
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#ovDownload")]);

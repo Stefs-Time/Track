@@ -147,9 +147,23 @@ test("impossible dates are dropped, never shown as another day", async ({ page }
 test("a file far too big to be a backup is refused, not read", async ({ page }) => {
   await seed(page, {});
   await page.goto("/");
-  await page.setInputFiles("#importFile", { name: "huge.json", mimeType: "application/json", buffer: Buffer.alloc(26 * 1024 * 1024, 32) });
+  // CSV: 25 MB is far beyond years of entries
+  await page.setInputFiles("#csvFile", { name: "huge.csv", mimeType: "text/csv", buffer: Buffer.alloc(26 * 1024 * 1024, 32) });
   await page.waitForFunction(() => document.getElementById("toast").textContent.includes("too large"));
-  check((await page.textContent("#toast")).includes("nothing was imported"), "it says so and imports nothing");
+  check((await page.textContent("#toast")).includes("nothing was imported"), "a huge CSV is refused and nothing is imported");
+  // JSON may carry photos, so its limit is 250 MB. The file is made in the
+  // page (zero-filled, never read) rather than sent over from the test.
+  await page.evaluate(() => {
+    document.getElementById("toast").textContent = "";
+    const file = new File([new ArrayBuffer(251 * 1024 * 1024)], "huge.json", { type: "application/json" });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    const input = document.getElementById("importFile");
+    input.files = dt.files;
+    input.dispatchEvent(new Event("change"));
+  });
+  await page.waitForFunction(() => document.getElementById("toast").textContent.includes("too large"));
+  check((await page.textContent("#toast")).includes("nothing was imported"), "a huge JSON is refused and nothing is imported");
 });
 
 test("skipping a due task in one tab clears it in the other", async ({ context }) => {

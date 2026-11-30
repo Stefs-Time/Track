@@ -45,15 +45,20 @@ The file is ordered so that each section only depends on the ones above it
 | storage | `readStore` / `setPref`: the only `localStorage` access, all guarded |
 | loading, with repair | validates every saved record; keeps a backup if anything is repaired |
 | jobs | job lookup, creation (`ensureJob`), colours, `jobStats`, import merging |
+| tags | `TAG_RE`, `tagsOf`, `tagStats` (cached on `dataVersion`), `fillTagged` (text with tag buttons) |
 | date helpers | ISO dates, week/month arithmetic, the forgiving CSV date parser |
-| rendering | `render()` and one renderer per view: Day, Week, Month, Job |
+| rendering | `render()` and one renderer per view: Day, Week, Month, Job, Tag (`collectionCards` is shared by Job and Tag) |
+| job dropdown | `jobPicker`: the one `#jobMenu` listbox every Job box opens |
 | reordering a day | `placeEntry` / `stepEntry` and the drag, keyboard and touch handles |
 | jobs sidebar | the Jobs list: open, rename, recolour, archive, delete, drop-to-link |
 | entries anywhere | `findEntry`, `moveEntry`, `linkToJob`, drop targets |
 | wishlist & recurring | the two sidebar lists, their editor (with a recurring task's days) and sending items to a day |
 | due today | the Due today strip: scheduled recurring tasks not yet logged or skipped today |
+| reminders | `checkReminder` (run by `followToday` every minute), `notify` |
+| quick phrases | `quickPhrases` (learnt from the log), the Quick add chips |
 | actions | adding and removing entries, copy to clipboard, toasts and undo |
-| backups, snapshots | the last-backup line, automatic backup to a folder, whole-state snapshots for undoing a clear or import |
+| backups, snapshots | the last-backup line, automatic backup to a folder, `idb` (Docket's IndexedDB), whole-state snapshots for undoing a clear or import |
+| photos | making, storing and showing photos, the viewer, photos in backups and imports, `tidyPhotos` |
 | CSV / JSON backup | import and export, the CSV formula guard |
 | wiring | event listeners for the static page controls |
 | printable reports | `buildReport` for the open day, week, month or job, and the print hooks |
@@ -68,7 +73,8 @@ The file is ordered so that each section only depends on the ones above it
 
 All state lives in a few variables at the top of the IIFE: `data` (the log,
 keyed by `YYYY-MM-DD`), `jobs`, `wishlist`, `recurring`, plus view state
-(`view`, `currentDate`, `currentJob`, `editingId`, …).
+(`view`, `currentDate`, `currentJob`, `currentTag`, `editingId`, …). Photos
+are the exception: they're in IndexedDB, and entries hold only their ids.
 
 There is no virtual DOM. **`render()` redraws everything** from that state:
 the header, the active view, and the side panel. The data is small (a log is
@@ -208,6 +214,53 @@ User-facing job boxes go through `useJob`, which restores an archived job
 when new work is logged against it; imports call `ensureJob` directly, so
 restoring a backup never un-archives. `setArchived` is the one place the
 flag changes, with Undo.
+
+## Tags, Quick add and Reminders
+
+None of these adds saved data.
+
+- **Tags** are parsed from entry text (`TAG_RE`: `#` then a letter, up to 40
+  letters, digits, `-`, `_`; not after a letter, digit, `/` or `&`). They're
+  compared in lower case. The Tag view (`view === "tag"`, `currentTag`) is
+  a collection like the Job view: no ← →, its own Copy, and printing goes
+  through `buildReport` with a `{ from, to, job: "", tag, kind: "tag" }` spec.
+  The Reports dialog adds `tag` to its spec. Inline tag buttons are
+  `tabindex="-1"`; the Tags list is the keyboard route.
+- **Quick add** (`quickPhrases`) looks at the last 120 days: a wording (case
+  and spacing ignored) on the same job — or none — logged on 2+ days, on an
+  active job, not already on the open day or due today. Ranked by recency-
+  weighted use, with the Job box's job first. Hidden ones are a preference.
+- **Reminders** are page-side: `checkReminder` runs at start, on focus and
+  every minute (`followToday`). Once a day, after the chosen time, if
+  `dueToday()` has anything: a toast when the page is visible and focused,
+  otherwise a notification — through the service worker's
+  `showNotification` when it controls the page (the installed app), or
+  `new Notification`. The service worker's `notificationclick` focuses or
+  opens Docket. Nothing can fire once every Docket window is closed.
+
+## Photos
+
+- **Storage:** IndexedDB `docket`, version 2 (`idb(store, mode, op)` opens,
+  runs one transaction, closes). Store `photos`, keyed by `id`, holds the
+  picture shrunk to 1600 px (JPEG 0.82) and a 360 px thumbnail, as
+  `ArrayBuffer`s (the most widely storable form). Entries carry
+  `photos: [id, …]`, validated by `cleanPhotoIds`.
+- **Adding** decodes with an `<img>` (which applies the camera's rotation),
+  draws to a canvas and encodes. Failures are counted per file; a full
+  disk (`QuotaExceededError`) stops the batch and says so.
+- **Removing** a photo or an entry only changes the entry, so Undo works.
+  `tidyPhotos` (a few seconds after start) deletes pictures nothing points
+  at that are over an hour old — the hour covers another tab that has
+  stored a picture but not yet saved its entry.
+- **Showing:** thumbnails are object URLs, made once per photo per session
+  (`thumbWaits`). A photo that isn't in IndexedDB shows as missing.
+- **Backups:** `exportData` is async and adds `_photos` (base64) from
+  `photoPayload`. Auto-backup keeps `backupJSON()` small and writes
+  `photos/<id>.jpg` once per photo (`writeAutoPhotos`, which lists the
+  folder once per session). Import stores `_photos` after the merge
+  (`storeImportedPhotos`), and Import JSON also takes picture files named
+  like Docket photos (`importPhotoFiles`). `mergeItem` records the item an
+  incoming one became in `ctx.last`, so its photos can follow it.
 
 ## Recurring schedules
 
@@ -355,6 +408,9 @@ real server in Chromium:
 | Suite | Covers |
 |---|---|
 | `jobs`, `lists-and-jobs` | jobs end to end, list items with jobs |
+| `jobpicker` | the Job dropdown: mouse, keyboard, filtering, new and archived jobs, editors |
+| `roadmap` | tags (list, Tag view, inline tags, report filter), Quick add, reminders (in-app and notification) |
+| `photos` | adding, the viewer, remove/Undo, Week badge, Export/Import JSON with photos, photo files, tidying |
 | `entries`, `reorder`, `ease` | moving, editing anywhere, reordering, search, undo, quick-add |
 | `clear-data` | Clear data, Undo, and clear → re-import round trips |
 | `design` | job colours, the single look (no theme switch), the job-shaded calendar, slim empty days, clickable totals, the greeting, neutral soft surfaces |
@@ -366,7 +422,7 @@ real server in Chromium:
 | `backoffice` | Reports: periods, job filters, copy, the Excel sheet, printing a chosen report in Glass or Paper; pasting a list into the entry, Wishlist and Recurring boxes |
 | `organise` | archiving and restoring jobs, printable day, week, month and job reports |
 | `recurring` | recurring schedules, the Due today strip, schedules and archived jobs through CSV and JSON |
-| `autobackup` | automatic backup to a folder: writing, pruning, remembering, changing folder, pausing, turning off |
+| `autobackup` | automatic backup to a folder: writing, pruning, remembering, changing folder, pausing, turning off, the photos folder |
 | `a11y` | axe-core, WCAG 2.1 A/AA, every view and dialog (and the message bar), on light and dark systems |
 | `journeys` | the totals, copying a week or month, Clear this day, moving by date, Recent days' month controls, the + buttons, the floating +, dialogs' ✕ |
 | `usability` | the skip link and Tab stops, friendly day names in messages, phone first view, 24 px tap targets |

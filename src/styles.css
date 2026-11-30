@@ -341,6 +341,62 @@ input::placeholder { color: var(--ink-3); }
 .wish-hint { padding: 8px 6px 0; color: var(--ink-3); font-size: 11.5px; line-height: 1.4; user-select: none; }
 .nothing { display: block; color: var(--ink-3); font-size: 12.5px; padding: 6px; }
 
+/* reminders, under Recurring */
+.remind { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 0; padding: 8px 6px 0; border-top: 1px solid var(--line); }
+.remind .rswitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 650;
+}
+.remind .rswitch .ic svg { width: 14px; height: 14px; }
+.remind .rswitch .knob {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  transition: background .15s;
+}
+.remind .rswitch .knob::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  transition: transform .15s var(--ease), background .15s;
+}
+.remind .rswitch[aria-checked="true"] { color: var(--ink); }
+.remind .rswitch[aria-checked="true"] .ic { color: var(--accent-text); }
+.remind .rswitch[aria-checked="true"] .knob { background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: none; }
+.remind .rswitch[aria-checked="true"] .knob::after { transform: translateX(12px); background: var(--accent-ink); }
+.remind .rswitch:hover { background: var(--sunk); }
+.remind .rswitch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.remind input[type="time"] {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.remind input[type="time"]:disabled { opacity: .55; }
+.remind input[type="time"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.remindstat { flex-basis: 100%; margin: 0; color: var(--ink-3); font-size: 11.5px; line-height: 1.4; }
+
 /* recent days */
 .daylist {
   list-style: none;
@@ -1081,6 +1137,43 @@ ol.items li.entry.dragging, .wday ul li.dragging { opacity: .35; }
 .jobpill .jn { overflow: hidden; text-overflow: ellipsis; }
 .jobpill:hover { background: color-mix(in srgb, var(--job, var(--accent)) 26%, transparent); }
 
+/* #tags: inline in entry text, and the Tags list in the side panel */
+.tag {
+  display: inline;
+  padding: 0 1px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.tag:hover { text-decoration: underline; text-underline-offset: 2px; }
+.taglist { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 4px; }
+.tagchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+/* read by screen readers, not shown */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.tagchip .tn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tagchip .tc { color: var(--ink-3); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tagchip:hover { background: var(--sunk); color: var(--ink); }
+.tagchip.current { border-color: var(--accent); color: var(--accent-text); background: var(--wash); }
+.rform .rrow { display: contents; }
+.rform .rrow[hidden] { display: none; }
+
 /* editor (Day, Week and Job views) */
 li.editing {
   display: block;
@@ -1479,6 +1572,73 @@ body[data-view="job"] .datenav .bigdate::before {
 .modal-foot .appver { margin-right: auto; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 #clearOverlay .modal-foot button { white-space: nowrap; }
 
+/* the photo viewer */
+.modal.photoview { max-width: 980px; max-height: 94vh; }
+.photoview .modal-body { display: flex; flex-direction: column; min-height: 0; padding-bottom: 14px; }
+.pv-fig {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+  margin: 6px 0 0;
+  border-radius: 14px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.pv-fig img { display: block; max-width: 100%; max-height: min(68vh, 900px); object-fit: contain; }
+.pv-fig.loading img, .pv-fig.missing img { visibility: hidden; height: 0; }
+.pv-fig.loading::after { content: "Loading…"; color: var(--ink-3); font-size: 13px; }
+.pv-fig .pv-missing { display: none; max-width: 440px; padding: 30px 20px; color: var(--ink-2); text-align: center; line-height: 1.5; }
+.pv-fig.missing .pv-missing { display: block; }
+.pv-cap { margin: 10px 0 0 !important; color: var(--ink-2); font-size: 13.5px; word-break: break-word; }
+.pv-actions { flex-wrap: wrap; }
+.pv-actions .spacer { flex: 1; }
+.pv-actions button { white-space: nowrap; }
+@media (max-width: 860px) {
+  .pv-actions button { flex: 1 1 auto; padding: 0 12px; }
+  .pv-actions .spacer { display: none; }
+}
+
+/* photos on entries */
+ol.items li.entry .body { flex-wrap: wrap; }
+.photos { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; margin-top: 2px; }
+.thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-weight: 700;
+  font-size: 14px;
+}
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.thumb:hover { border-color: var(--line-2); }
+.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.thumb.missing img { display: none; }
+.thumb.missing::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-3); }
+.icon.cam:hover { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+.pbadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 650;
+  vertical-align: middle;
+}
+.pbadge .ic svg { width: 13px; height: 13px; }
+.pbadge:hover { background: var(--line); color: var(--ink); }
+
 /* clear-data dialog */
 .clearopts { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; }
 .copt {
@@ -1768,6 +1928,57 @@ ul.wishlist li.due .grip { color: var(--accent); }
 }
 .dayspick button:hover { border-color: var(--line-2); color: var(--ink); }
 .dayspick button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* quick phrases: one-tap chips of what you log often */
+.phrases { display: flex; align-items: center; gap: 10px; margin: -4px 0 14px; min-width: 0; }
+.phrases[hidden] { display: none; }
+.phead { flex: none; color: var(--ink-3); font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.phrases ul { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.phrase {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.phrase:hover { border-color: var(--line-2); }
+.phrase .padd {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 4px 0 12px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.phrase .padd:hover { background: var(--sunk); }
+.phrase .pdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--job, var(--ink-3)); }
+.phrase .pt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.phrase .phide {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink-3);
+}
+.phrase .phide .ic svg { width: 11px; height: 11px; }
+.phrase .phide:hover { background: var(--sunk); color: var(--ink); }
+@media (max-width: 860px) {
+  .phrases { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .phrases ul { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .phrase { flex: none; }
+  .phrase .pt { max-width: 200px; }
+}
 
 .duebar {
   margin: 0 0 14px;
@@ -2415,6 +2626,7 @@ ul.wishlist li.due .grip { color: var(--accent); }
     text-overflow: ellipsis;
   }
   .printreport .rp-pill::before { content: ""; flex-shrink: 0; width: 5pt; height: 5pt; border-radius: 50%; background: var(--job); }
+  .printreport .rp-ph { flex-shrink: 0; color: var(--p-ink-3); font-size: 8pt; font-weight: 650; white-space: nowrap; }
   .printreport .rp-empty { margin: 20pt 0; color: var(--p-ink-3); text-align: center; }
 
   /* what's still to do on a job */

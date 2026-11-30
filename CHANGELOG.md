@@ -2,9 +2,39 @@
 
 All notable changes to Docket. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.5.0] — 2026-11-30
+
+The roadmap's "Next" four.
+
+### Added
+- **Tags.** Type `#install`, `#admin` or any `#word` in an entry. A new
+  **Tags** list in the side panel counts them; clicking one, or a tag in an
+  entry, opens the **Tag view** — that kind of work across every job, with
+  Copy and Print. **Reports** can filter by tag, alone or with a job. Tags
+  are part of the text, so nothing about saved data changes.
+- **Quick add.** Chips under the entry box offer what you've logged on two
+  or more days in the last four months, on jobs still going; one tap logs it
+  on the open day with its job. ✕ stops one being suggested (with Undo).
+- **Photos on entries.** The camera on a Day-view entry takes or picks
+  photos (up to 10 an entry). They're shrunk to 1600 px and kept on the
+  device in IndexedDB, shown as thumbnails, and open in a viewer with
+  Previous/Next, Save a copy and Remove (with Undo). Week, Job and Tag views
+  show a photo count that opens them. Printed reports note how many photos
+  an entry has.
+- **Photos in backups.** Export JSON includes the photos (format version 3).
+  Automatic backup writes each photo once to a `photos` folder beside the
+  backup files; Import JSON takes those files alongside the backup.
+- **Reminders.** **Remind me at** under Recurring: on days a recurring task
+  is due, a nudge at that time — a notification when Docket is in the
+  background, a message when you're looking at it. Works while Docket is
+  open (a tab, minimised, or the installed app); it can't once it's closed,
+  as Docket has no server.
 
 ### Changed
+- JSON backups are format version 3; versions 1 and 2 still import.
+- JSON imports may be up to 250 MB (they can carry photos); CSV stays at 25 MB.
+- Docket's IndexedDB is upgraded to version 2 (a new `photos` store).
+- Docket at a glance and `docs/ROADMAP.md` list the four as new.
 - **Job boxes are real dropdowns.** Every Job box — when logging, on the
   Wishlist and Recurring lists, and when editing an entry — now opens a
   Docket-styled list of every job (with its colour, most recent work first,
