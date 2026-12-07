@@ -110,7 +110,12 @@ const VIEWS = [
 ];
 
 const { defaultBrowserType, ...phone } = devices["Pixel 7"]; // eslint-disable-line no-unused-vars
-for (const [where, use] of [["a computer", { viewport: { width: 1600, height: 900 } }], ["a phone", { ...phone, deviceScaleFactor: 1 }]]) {
+for (const [where, use] of [
+  ["a computer", { viewport: { width: 1600, height: 900 }, colorScheme: "light" }],
+  ["a phone", { ...phone, deviceScaleFactor: 1, colorScheme: "light" }],
+  ["a computer, in dark mode", { viewport: { width: 1600, height: 900 }, colorScheme: "dark" }],
+  ["a phone, in dark mode", { ...phone, deviceScaleFactor: 1, colorScheme: "dark" }]
+]) {
   test.describe("on " + where, () => {
     test.use(use);
 

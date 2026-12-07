@@ -2,8 +2,10 @@
    Docket — "Corporate" design
    A calm, professional workspace: a navy application bar, white panels on a
    cool grey canvas, one corporate-blue accent, hairline borders and quiet
-   shadows. Each job keeps its own colour. There is one look and no
-   light/dark switch; native controls follow it through `color-scheme`.
+   shadows. Each job keeps its own colour. It comes in light and dark: dark
+   follows the device until the person picks one with the top-bar switch
+   (`data-theme` on <html>); native controls follow it through `color-scheme`.
+   The PDF overview and printed reports are always light, on white paper.
 
    Every colour comes from the tokens below. Surfaces are opaque, so text
    contrast is exactly what the tokens say (contrast.spec.js measures it
@@ -11,7 +13,8 @@
    ========================================================================== */
 
 /* ---------- tokens ---------- */
-:root {
+/* light — also pinned on the overview, whose pages are white documents */
+:root, .overview {
   color-scheme: light;
   --bg: #f3f5f8;                  /* the canvas behind the panels */
   --panel: #ffffff;               /* the side panels */
@@ -43,6 +46,18 @@
   --success-soft: #ecfdf3;
   --invert-bg: #101828;           /* toasts and tooltips */
   --invert-ink: #f9fafb;
+  /* borders and fills that sit between the main tokens */
+  --line-hover: #b3bbc8;          /* a field's border on hover */
+  --accent-line: #b8cbf6;         /* border of an accent-soft box */
+  --select: #c9d8fb;              /* selected text */
+  --danger-line: #fecdca;
+  --danger-line-2: #fda29b;
+  --danger-2: #912018;            /* pressed / hovered danger */
+  --weekend: #fafbfc;             /* weekend cells in the month */
+  --row-hover: #f8f9fb;
+  --mark: #fef0c7;                /* search matches */
+  --tab-on: #ffffff;              /* the chosen view tab in the top bar */
+  --tab-on-ink: #0f1e36;
   /* the application bar */
   --nav: #0f1e36;
   --nav-2: #1a2c4b;
@@ -60,6 +75,109 @@
   --r: 8px;
   --r-lg: 10px;
   --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* dark — chosen with the switch, or the device's setting until one is chosen.
+   Kept as one list in both rules below; change them together. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1520;
+  --panel: #151c28;
+  --surface: #1a2230;
+  --sunk: #212a3a;
+  --solid: #1a2230;
+  --ink: #e7ebf2;
+  --ink-2: #c3cad6;
+  --ink-3: #9aa4b5;
+  --line: #273142;
+  --line-2: #354157;
+  --accent: #2563eb;
+  --accent-2: #1d4ed8;
+  --accent-ink: #ffffff;
+  --accent-text: #8cb4ff;
+  --accent-soft: #1b2d4d;
+  --accent-ring: rgba(59, 130, 246, 0.4);
+  --wash: #1b2230;
+  --bar: #4a556a;
+  --heat-base: #8a94a6;
+  --heat-1: 18%;
+  --heat-2: 26%;
+  --heat-3: 36%;
+  --danger: #f97066;
+  --danger-soft: #3a1d1f;
+  --danger-ink: #1a0b0c;
+  --success: #47cd89;
+  --success-soft: #0f2a1f;
+  --invert-bg: #2a3446;
+  --invert-ink: #f2f4f8;
+  --line-hover: #4d5a72;
+  --accent-line: #2f4a7a;
+  --select: #2c4a80;
+  --danger-line: #6b2a2a;
+  --danger-line-2: #a3403a;
+  --danger-2: #fda29b;
+  --weekend: #131a25;
+  --row-hover: #1e2635;
+  --mark: #5c4a12;
+  --tab-on: #2a3a58;
+  --tab-on-ink: #ffffff;
+  --nav: #0a0f18;
+  --nav-2: #141c2a;
+  --nav-line: rgba(255, 255, 255, 0.12);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 12px -2px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f1520;
+    --panel: #151c28;
+    --surface: #1a2230;
+    --sunk: #212a3a;
+    --solid: #1a2230;
+    --ink: #e7ebf2;
+    --ink-2: #c3cad6;
+    --ink-3: #9aa4b5;
+    --line: #273142;
+    --line-2: #354157;
+    --accent: #2563eb;
+    --accent-2: #1d4ed8;
+    --accent-ink: #ffffff;
+    --accent-text: #8cb4ff;
+    --accent-soft: #1b2d4d;
+    --accent-ring: rgba(59, 130, 246, 0.4);
+    --wash: #1b2230;
+    --bar: #4a556a;
+    --heat-base: #8a94a6;
+    --heat-1: 18%;
+    --heat-2: 26%;
+    --heat-3: 36%;
+    --danger: #f97066;
+    --danger-soft: #3a1d1f;
+    --danger-ink: #1a0b0c;
+    --success: #47cd89;
+    --success-soft: #0f2a1f;
+    --invert-bg: #2a3446;
+    --invert-ink: #f2f4f8;
+    --line-hover: #4d5a72;
+    --accent-line: #2f4a7a;
+    --select: #2c4a80;
+    --danger-line: #6b2a2a;
+    --danger-line-2: #a3403a;
+    --danger-2: #fda29b;
+    --weekend: #131a25;
+    --row-hover: #1e2635;
+    --mark: #5c4a12;
+    --tab-on: #2a3a58;
+    --tab-on-ink: #ffffff;
+    --nav: #0a0f18;
+    --nav-2: #141c2a;
+    --nav-line: rgba(255, 255, 255, 0.12);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 12px -2px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+  }
 }
 
 /* ---------- base ---------- */
@@ -93,7 +211,7 @@ body {
 .skiplink:focus { transform: none; outline: 2px solid var(--ink); outline-offset: 2px; }
 .main:focus { outline: none; }
 
-::selection { background: #c9d8fb; color: var(--ink); }
+::selection { background: var(--select); color: var(--ink); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 8px; border: 3px solid transparent; background-clip: content-box; }
@@ -184,8 +302,8 @@ input::placeholder { color: var(--ink-3); }
 }
 .tabs button .ic svg { width: 14px; height: 14px; }
 .tabs button:hover:not(.active) { color: var(--nav-ink); background: rgba(255, 255, 255, 0.08); }
-.tabs button.active { background: #ffffff; color: var(--nav); box-shadow: var(--shadow-sm); }
-.tabs button.active .ic { color: var(--accent); }
+.tabs button.active { background: var(--tab-on); color: var(--tab-on-ink); box-shadow: var(--shadow-sm); }
+.tabs button.active .ic { color: var(--accent-text); }
 
 .head-right { display: flex; align-items: center; gap: 8px; }
 .saved-pill {
@@ -221,6 +339,10 @@ input::placeholder { color: var(--ink-3); }
   font-size: 14px;
 }
 .helpbtn:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.3); }
+/* light/dark switch: shows the moon in light (click for dark), the sun in dark */
+.themebtn svg { width: 17px; height: 17px; }
+.themebtn .sun, .themebtn[aria-pressed="true"] .moon { display: none; }
+.themebtn[aria-pressed="true"] .sun { display: block; }
 /* search: a field-like button on desktop, an icon on phones */
 .searchbtn {
   display: flex;
@@ -450,7 +572,7 @@ input::placeholder { color: var(--ink-3); }
 .daylist button.dayrow.current { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .daylist button.dayrow.current::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
 .daylist .count { margin-left: auto; background: transparent; color: var(--ink-3); }
-.daylist button.current .count { background: #ffffff; color: var(--accent-text); }
+.daylist button.current .count { background: var(--surface); color: var(--accent-text); }
 .daylist .tag {
   padding: 0 6px;
   border-radius: 4px;
@@ -476,7 +598,7 @@ input::placeholder { color: var(--ink-3); }
   font-size: 13px;
   transition: border-color .15s, box-shadow .15s;
 }
-.wish-add > input:hover { border-color: #b3bbc8; }
+.wish-add > input:hover { border-color: var(--line-hover); }
 .wish-add > input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
 .wish-add > button {
   width: 34px;
@@ -563,7 +685,7 @@ ul.joblist .jobrow .jn { flex: 1; min-width: 0; overflow: hidden; text-overflow:
 ul.joblist li.row:hover .jobrow, ul.joblist li.current .jobrow { color: var(--ink); }
 ul.joblist li.current .jobrow { font-weight: 600; }
 ul.joblist .count { background: transparent; color: var(--ink-3); }
-ul.joblist li.current .count { background: #ffffff; color: var(--ink); }
+ul.joblist li.current .count { background: var(--surface); color: var(--ink); }
 ul.joblist .wbtn { display: none; }
 ul.joblist li:hover .wbtn, ul.joblist li:focus-within .wbtn { display: grid; }
 ul.joblist li.row:hover .count, ul.joblist li.row:focus-within .count { display: none; }
@@ -682,7 +804,7 @@ ul.wishlist li:hover .wbtn, ul.wishlist li:focus-within .wbtn { display: grid; }
   font-weight: 600;
 }
 .clearall .ic svg { width: 14px; height: 14px; }
-.clearall:hover { border-color: #fecdca; background: var(--danger-soft); }
+.clearall:hover { border-color: var(--danger-line); background: var(--danger-soft); }
 
 /* ==========================================================================
    Page header of the work area: title, date navigator, actions
@@ -929,9 +1051,9 @@ button.stat:hover::after, button.stat:focus-visible::after { opacity: 1; transfo
   font-size: 13.5px;
   transition: border-color .15s, box-shadow .15s, background .15s;
 }
-.jobwrap input:hover { border-color: #b3bbc8; }
+.jobwrap input:hover { border-color: var(--line-hover); }
 .jobwrap input:focus { outline: none; border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-ring); }
-.jobwrap.set input { padding-right: 32px; font-weight: 600; background: var(--accent-soft); border-color: #b8cbf6; }
+.jobwrap.set input { padding-right: 32px; font-weight: 600; background: var(--accent-soft); border-color: var(--accent-line); }
 .jobwrap.set > .ic { color: var(--accent-text); }
 /* a box with a dropdown keeps room on the right for ▾, and ✕ beside it once set */
 .jobwrap.haspick input { cursor: pointer; padding-right: 34px; }
@@ -1044,7 +1166,7 @@ ol.items li.entry + li.entry::after {
   height: 1px;
   background: var(--line);
 }
-ol.items li.entry:hover { background: #f8f9fb; }
+ol.items li.entry:hover { background: var(--row-hover); }
 /* the job's colour runs down the left edge */
 ol.items li.entry::before {
   content: "";
@@ -1249,7 +1371,7 @@ li.editing .editrow input.edate { padding: 0 10px; min-width: 0; }
 .foot-actions { display: flex; margin-top: 10px; }
 .foot-actions .spacer { flex: 1; }
 .clearday { border: 1px solid transparent; background: none; color: var(--ink-3); font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: var(--r-sm); }
-.clearday:hover { color: var(--danger); background: var(--danger-soft); border-color: #fecdca; }
+.clearday:hover { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-line); }
 
 /* drop targets */
 .droptarget { outline: 2px dashed var(--accent) !important; outline-offset: 3px; }
@@ -1460,7 +1582,7 @@ body[data-view="job"] .datenav .bigdate::before {
   transition: box-shadow .15s, background .15s;
 }
 .mcell:hover { box-shadow: inset 0 0 0 2px var(--accent); }
-.mcell.wknd { background: #fafbfc; }
+.mcell.wknd { background: var(--weekend); }
 /* shaded in the day's busiest job's colour, stronger the busier the day */
 .mcell.d1 { background: color-mix(in srgb, var(--job, var(--heat-base)) var(--heat-1), var(--surface)); }
 .mcell.d2 { background: color-mix(in srgb, var(--job, var(--heat-base)) var(--heat-2), var(--surface)); }
@@ -1582,14 +1704,14 @@ body[data-view="job"] .datenav .bigdate::before {
 .modal-body li::marker { color: var(--ink-3); }
 .modal-body b { color: var(--ink); font-weight: 600; }
 .modal-body pre { margin: 6px 0 10px; padding: 12px 14px; overflow-x: auto; border-radius: var(--r); border: 1px solid var(--line); background: var(--wash); color: var(--ink); font-family: var(--mono); font-size: 12.5px; }
-.modal-body .note { margin-top: 18px; padding: 12px 14px; border-radius: var(--r); border: 1px solid #c9d8fb; background: var(--accent-soft); color: var(--ink); }
+.modal-body .note { margin-top: 18px; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--ink); }
 .modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--wash); }
 .modal-foot button { height: 36px; padding: 0 18px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .modal-foot button:hover { background: var(--accent-2); border-color: var(--accent-2); }
 .modal-foot button.ghostbtn { background: var(--surface); border-color: var(--line-2); color: var(--ink); box-shadow: var(--shadow-sm); }
 .modal-foot button.ghostbtn:hover { background: var(--sunk); }
 .modal-foot button.dangerbtn { background: var(--danger); border-color: var(--danger); color: var(--danger-ink); }
-.modal-foot button.dangerbtn:hover { background: #912018; border-color: #912018; }
+.modal-foot button.dangerbtn:hover { background: var(--danger-2); border-color: var(--danger-2); }
 .modal-foot button:disabled { opacity: .4; pointer-events: none; }
 .modal-foot .appver { margin-right: auto; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 #clearOverlay .modal-foot button { white-space: nowrap; }
@@ -1674,8 +1796,8 @@ ol.items li.entry .body { flex-wrap: wrap; }
   cursor: pointer;
   transition: border-color .15s, background .15s;
 }
-.copt:hover { border-color: #b3bbc8; background: var(--wash); }
-.copt:has(input:checked) { border-color: #fda29b; background: var(--danger-soft); }
+.copt:hover { border-color: var(--line-hover); background: var(--wash); }
+.copt:has(input:checked) { border-color: var(--danger-line-2); background: var(--danger-soft); }
 .copt input { width: 16px; height: 16px; margin: 0; accent-color: var(--danger); flex-shrink: 0; cursor: pointer; }
 .copt .ct { display: flex; flex-direction: column; line-height: 1.35; min-width: 0; }
 .copt .ct b { color: var(--ink); font-weight: 600; font-size: 14px; }
@@ -1696,8 +1818,8 @@ ol.items li.entry .body { flex-wrap: wrap; }
   font-size: 14px;
   box-shadow: var(--shadow-sm);
 }
-.rform select:hover, .rform input:hover { border-color: #b3bbc8; }
-.rform select option { background: #ffffff; color: var(--ink); }
+.rform select:hover, .rform input:hover { border-color: var(--line-hover); }
+.rform select option { background: var(--solid); color: var(--ink); }
 .rsum { margin: 16px 0 0; padding: 10px 14px; border-radius: var(--r); background: var(--wash); border: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--accent); color: var(--ink); font-size: 13.5px; font-weight: 600; }
 .rsum.none { box-shadow: none; color: var(--ink-2); font-weight: 500; }
 .rstyle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0 0; padding: 0; border: none; min-width: 0; }
@@ -1769,7 +1891,7 @@ ol.items li.entry .body { flex-wrap: wrap; }
 .results .sr .where { flex-shrink: 0; width: 132px; white-space: nowrap; color: var(--ink-3); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .results .sr .where.kind { color: var(--accent-text); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
 .results .sr .what { flex: 1; min-width: 0; font-size: 14px; word-break: break-word; }
-.results .sr mark { background: #fef0c7; color: inherit; border-radius: 2px; padding: 0 2px; }
+.results .sr mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 2px; }
 .results .sr .jobpill { pointer-events: none; max-width: 34%; }
 .searchfoot { display: flex; gap: 16px; padding: 10px 18px 12px; border-top: 1px solid var(--line); background: var(--wash); color: var(--ink-3); font-size: 12px; }
 
@@ -1852,7 +1974,7 @@ ol.items li.entry .body { flex-wrap: wrap; }
   font-size: 13px;
   font-weight: 600;
 }
-#toast .undo:hover { background: #2563eb; }
+#toast .undo:hover { background: var(--accent-2); }
 #tip {
   position: fixed;
   z-index: 40;
@@ -1938,7 +2060,7 @@ ul.wishlist .sched {
 ul.wishlist .sched .ic svg { width: 12px; height: 12px; }
 ul.wishlist li.due .sched { color: var(--accent-text); }
 ul.wishlist li.due .sched .ic { color: var(--accent-text); }
-ul.wishlist li.due .grip { color: var(--accent); }
+ul.wishlist li.due .grip { color: var(--accent-text); }
 .dayspick { display: flex; align-items: center; gap: 3px; margin-top: 8px; }
 .dayspick .dl { margin-right: auto; padding-right: 6px; color: var(--ink-3); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .dayspick button {
@@ -1972,7 +2094,7 @@ ul.wishlist li.due .grip { color: var(--accent); }
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
-.phrase:hover { border-color: #b3bbc8; }
+.phrase:hover { border-color: var(--line-hover); }
 .phrase .padd {
   display: inline-flex;
   align-items: center;

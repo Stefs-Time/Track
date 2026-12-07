@@ -2,6 +2,20 @@
 
 All notable changes to Docket. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [4.1.0] — 2026-12-07
+
+### Added
+- **Dark mode.** A sun/moon switch in the top bar changes between light and
+  dark. Until you use it, Docket follows your device's own setting; after
+  that your choice is remembered (`track.appearance.v1`) and other open tabs
+  change with it. Dark mode is the same corporate design on deep slate
+  panels, with every text colour checked to WCAG AA. Printed reports and the
+  "Docket at a glance" PDF stay on white paper in either mode.
+
+### Fixed
+- The active view tab's icon and a due wishlist item's marker now use the
+  accent's text colour, so they stay readable on dark backgrounds.
+
 ## [4.0.0] — 2026-12-07
 
 A complete redesign of the look and feel, for a calm, professional tool.

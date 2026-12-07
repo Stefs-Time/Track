@@ -163,6 +163,7 @@ rename to Docket keeps loading.
 | `track.recurring.v1` | Recurring tasks: `[{ id, text, job?, days? }]` |
 | `track.view.v1` | Last view (`day`, `week`, `month`) |
 | `track.helpseen.v1` | Whether the first-run guide has been shown |
+| `track.appearance.v1` | `light` or `dark` once chosen with the top-bar switch; absent means follow the device |
 | `track.theme.v1` | No longer used (the light/dark choice, before 3.0). Removed when Docket opens |
 | `track.lastbackup.v1` | The last export: `{ "at": "YYYY-MM-DD", "entries": n }`, for the backup reminder |
 | `track.printstyle.v1` | `paper` when the ink-friendly print style is chosen; absent means Branded (called Glass before 4.0) |

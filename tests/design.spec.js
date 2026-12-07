@@ -1,4 +1,4 @@
-// The design's behaviour: a colour per job, and one look everywhere.
+// The design's behaviour: a colour per job, and light and dark modes.
 // The corporate surfaces and measured contrast are in contrast.spec.js.
 "use strict";
 
@@ -68,24 +68,71 @@ test("every job gets its own colour, shown everywhere and kept in backups", asyn
   check(errors.length === 0, "no page errors " + JSON.stringify(errors));
 });
 
-// One look everywhere: no light/dark switch, and the system setting changes nothing.
+// Light and dark: the device decides until the person picks one with the
+// top-bar switch; the pick is remembered and wins over the device after that.
 for (const scheme of ["light", "dark"]) {
-  test.describe("one look, on a " + scheme + " system", () => {
+  test.describe("appearance, on a " + scheme + " system", () => {
     test.use({ colorScheme: scheme });
 
-    test("the same corporate look, with no theme switch and no leftover setting", async ({ page }) => {
+    test("follows the device, then remembers the switch", async ({ page }) => {
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
       // someone who had pinned the old light theme
       await seed(page, { "track.theme.v1": "light" });
       await page.goto("/");
-      const bg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-      check(bg === rgb("#f3f5f8"), "the page has the light grey canvas (" + bg + ")");
-      check(await page.locator("#themeBtn").count() === 0, "there is no theme button");
-      check(await page.evaluate(() => !document.documentElement.hasAttribute("data-theme")), "no theme is pinned on the page");
+      const look = () => page.evaluate(() => ({
+        bg: getComputedStyle(document.documentElement).backgroundColor,
+        scheme: getComputedStyle(document.documentElement).colorScheme,
+        pinned: document.documentElement.getAttribute("data-theme"),
+        pressed: document.getElementById("themeBtn").getAttribute("aria-pressed"),
+        meta: document.querySelector('meta[name="theme-color"]').content
+      }));
+      const LIGHT = rgb("#f3f5f8"), DARK = rgb("#0f1520");
+      const other = scheme === "dark" ? "light" : "dark";
+
+      let l = await look();
+      check(l.bg === (scheme === "dark" ? DARK : LIGHT), `a first visit follows the ${scheme} device (${l.bg})`);
+      check(l.scheme === scheme, "native controls (date picker, scrollbars) match: " + l.scheme);
+      check(l.pinned === null, "nothing is pinned until the person chooses");
+      check(l.pressed === String(scheme === "dark"), "the switch says which mode is on");
       check(await page.evaluate(() => localStorage.getItem("track.theme.v1")) === null, "the old theme setting is tidied away");
-      check(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme) === "light", "native controls (date picker, scrollbars) match");
+
+      // one click flips it, and it is remembered
+      await page.click("#themeBtn");
+      l = await look();
+      check(l.bg === (other === "dark" ? DARK : LIGHT) && l.scheme === other, `the switch turns on ${other} mode (${l.bg})`);
+      check(l.pinned === other && l.pressed === String(other === "dark"), "…pins it on the page and updates the switch");
+      check(l.meta === (other === "dark" ? "#0a0f18" : "#0f1e36"), "…and the browser bar colour: " + l.meta);
+      check(await page.evaluate(() => localStorage.getItem("track.appearance.v1")) === other, "the choice is saved");
+      await page.reload();
+      l = await look();
+      check(l.pinned === other && l.scheme === other, "the choice survives a reload, over the device's setting");
+
+      // the overview pages stay white documents in either mode
+      await page.click("#overviewBtn");
+      const pageBg = await page.locator(".ov-page:not(.ov-cover)").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+      check(pageBg === "rgb(255, 255, 255)", "the overview's pages stay white: " + pageBg);
+      await page.keyboard.press("Escape");
+
+      // and back again
+      await page.click("#themeBtn");
+      l = await look();
+      check(l.scheme === scheme && l.pinned === scheme, "a second click goes back");
+      check(errors.length === 0, "no page errors " + JSON.stringify(errors));
     });
   });
 }
+
+test("a second open tab follows a change of appearance", async ({ page, context }) => {
+  await seed(page, {});
+  await page.goto("/");
+  const other = await context.newPage();
+  await other.goto("/");
+  const was = await other.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  await page.click("#themeBtn");
+  await other.waitForFunction((w) => getComputedStyle(document.documentElement).colorScheme !== w, was);
+  check(true, "the other tab switched too");
+});
 
 test("the refined look: job-shaded calendar, slim empty days, doors on the totals, a greeting", async ({ page }) => {
   const T = iso(0);
