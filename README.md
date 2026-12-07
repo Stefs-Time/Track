@@ -33,7 +33,7 @@ It comes two ways, from the same code:
 - **A colour per job.** Each job's colour runs through its pills, entries, calendar bars and Job view, so you can tell work apart at a glance. Click a job's dot to change it.
 - **Month calendar.** Each day is shaded in its busiest job's colour, deeper the busier it was, with the day's jobs named and a bar showing how the day split.
 - **A calm week.** Days with work show as cards; empty days fold to a slim row, so the week reads at a glance.
-- **A professional, corporate look.** A navy application bar, white panels on a cool grey canvas, hairline borders and one corporate-blue accent. Each view has a clear page header: where you are, a ‹ Today › date navigator, and one primary action with the rest as secondary buttons. The same on every device, with no theme to choose.
+- **A professional, corporate look.** A navy application bar, white panels on a cool grey canvas, hairline borders and one corporate-blue accent. Each view has a clear page header: where you are, a ‹ Today › date navigator, and one primary action with the rest as secondary buttons. Light and dark modes: Docket follows your device until you pick one with the sun/moon switch in the top bar, and remembers your choice. Printed reports and the PDF overview stay on white paper either way.
 - **Copy to clipboard.** Copy the open day, week, month or job as a dated bulleted list, or just the lines.
 - **Undo** for deletes, moves, links, archiving, skips, imports and **Clear data** — the button, or Ctrl+Z for a minute afterwards.
 - **Import and export.** JSON is the exact backup, photos included. CSV opens in Excel and carries everything except photos, including jobs, archived jobs and recurring schedules. See [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md).

@@ -27,8 +27,37 @@
       if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
     } catch (e) { /* a preference that can't be saved is just forgotten */ }
   }
-  // Docket had a light/dark switch until 3.0; its saved choice is no longer used.
+  // Docket had a light/dark switch until 3.0; that old saved choice is never
+  // read again (it could pin a look from years ago) and is tidied away.
   setPref("track.theme.v1", null);
+
+  // ---------- appearance: light or dark ----------
+  // With nothing chosen, Docket follows the device (the CSS does that on its
+  // own, via prefers-color-scheme). Choosing pins the look on <html> as
+  // data-theme, applied here before the first render so there's no flash.
+  var APPEAR_KEY = "track.appearance.v1";
+  var systemDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function chosenTheme() {
+    var v = readStore(APPEAR_KEY);
+    return v === "light" || v === "dark" ? v : "";
+  }
+  function currentTheme() {
+    return chosenTheme() || (systemDark && systemDark.matches ? "dark" : "light");
+  }
+  function applyTheme() {
+    var chosen = chosenTheme();
+    if (chosen) document.documentElement.setAttribute("data-theme", chosen);
+    else document.documentElement.removeAttribute("data-theme");
+    var dark = currentTheme() === "dark";
+    var btn = document.getElementById("themeBtn");
+    if (btn) {
+      btn.setAttribute("aria-pressed", dark ? "true" : "false");
+      btn.dataset.tip = dark ? "Dark mode is on — click for light" : "Light mode is on — click for dark";
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#0a0f18" : "#0f1e36");
+  }
+  applyTheme();
 
   // ---------- loading, with repair ----------
   // Saved data is validated item by item, so one damaged or hand-edited
@@ -5094,6 +5123,17 @@
   $("overviewOverlay").addEventListener("keydown", trapFocus);
   $("photoOverlay").addEventListener("keydown", trapFocus);
   $("helpBtn").addEventListener("click", openHelp);
+  $("themeBtn").addEventListener("click", function () {
+    setPref(APPEAR_KEY, currentTheme() === "dark" ? "light" : "dark");
+    applyTheme();
+    hideTip();
+  });
+  // following the device: keep the button's state in step when it changes
+  if (systemDark) {
+    var onSystemTheme = function () { if (!chosenTheme()) applyTheme(); };
+    if (systemDark.addEventListener) systemDark.addEventListener("change", onSystemTheme);
+    else if (systemDark.addListener) systemDark.addListener(onSystemTheme);
+  }
   $("helpClose").addEventListener("click", closeHelp);
   $("helpDone").addEventListener("click", closeHelp);
   $("helpOverlay").addEventListener("click", function (e) {
@@ -5285,6 +5325,7 @@
   // saves, so reload from storage and redraw.
   var DATA_KEYS = [STORE_KEY, WISH_KEY, REC_KEY, JOB_KEY];
   window.addEventListener("storage", function (e) {
+    if (e.key === APPEAR_KEY) { applyTheme(); return; } // light/dark chosen in another tab
     if (e.key === SKIP_KEY || e.key === PHRASE_KEY || e.key === REMIND_KEY) { render(); return; } // a skip or hidden phrase in another tab shows here too
     if (e.key !== null && DATA_KEYS.indexOf(e.key) === -1) return;
     data = load();

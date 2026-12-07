@@ -130,12 +130,21 @@ by the renderer. Focus is restored explicitly afterwards (`refocusEntry`).
   `--surface`, `--accent`, `--job`, …), never literal colours, so the palette
   can be retuned in one place and the job colours keep working. Muted text (`--ink-3`) is tuned to
   pass WCAG AA on every surface; the accessibility test checks it.
-- **One look: corporate.** There is a single palette and no light/dark
-  switch; `color-scheme: light` keeps native controls (date picker,
-  scrollbars) in step, and the system's own setting changes nothing. A navy
-  application bar (`--nav`), white panels and cards (`--panel`, `--surface`)
-  on a cool grey canvas (`--bg`), hairline borders (`--line`, `--line-2`) and
-  one corporate-blue accent (`--accent`, darker `--accent-2` on hover).
+- **Corporate, in light and dark.** A navy application bar (`--nav`), white
+  panels and cards (`--panel`, `--surface`) on a cool grey canvas (`--bg`),
+  hairline borders (`--line`, `--line-2`) and one corporate-blue accent
+  (`--accent`, darker `--accent-2` on hover). Dark mode re-sets the same
+  tokens under `:root[data-theme="dark"]`, and under
+  `@media (prefers-color-scheme: dark)` for `:root:not([data-theme="light"])`:
+  the two lists are identical and must be changed together. Until the person
+  presses the top-bar switch the device decides; the switch saves
+  `track.appearance.v1` and sets `data-theme` on `<html>` (`applyTheme` in
+  app.js, which also keeps `<meta name="theme-color">` and other open tabs in
+  step). `color-scheme` follows, so native controls match. Use `--accent`
+  only as a fill and `--accent-text` for accent-coloured text or icons: they
+  differ in dark mode. The overview pages re-declare the light tokens on
+  `.overview` (they are white documents), and printing uses its own `--p-*`
+  tokens, so neither changes with the mode.
 - **Surfaces are opaque and nothing is blurred.** Every token is a solid
   colour, so a token's contrast is the contrast on screen, and long lists
   cost nothing extra to draw. The only translucency is the dimmed backdrop
@@ -146,7 +155,7 @@ by the renderer. Focus is restored explicitly afterwards (`refocusEntry`).
 - **Text contrast is measured, not assumed.** axe-core reasons about declared
   colours, so `contrast.spec.js` also measures from a screenshot: every piece
   of text against the pixels really behind it, on a computer and a phone, in
-  each view and dialog. Changing a token is safe as long as that test passes.
+  light and dark, in each view and dialog. Changing a token is safe as long as that test passes.
 - **Soft fills stay neutral.** Use `--wash` for a raised soft surface (Due
   today, reminders), `--bar` for activity bars and `--heat-base` with
   `--heat-1/2/3` for calendar shading. The accent is for solid marks,
@@ -406,8 +415,8 @@ real server in Chromium:
 | `photos` | adding, the viewer, remove/Undo, Week badge, Export/Import JSON with photos, photo files, tidying |
 | `entries`, `reorder`, `ease` | moving, editing anywhere, reordering, search, undo, quick-add |
 | `clear-data` | Clear data, Undo, and clear → re-import round trips |
-| `design` | job colours, the single look (no theme switch), the job-shaded calendar, slim empty days, clickable totals, the greeting, neutral soft surfaces |
-| `contrast` | text contrast measured from real pixels (computer and phone, every view and dialog); the corporate surfaces: navy bar, opaque panels, nothing blurred |
+| `design` | job colours, light/dark (follows the device, then the switch; remembered; synced across tabs; overview stays white), the job-shaded calendar, slim empty days, clickable totals, the greeting, neutral soft surfaces |
+| `contrast` | text contrast measured from real pixels (computer and phone, light and dark, every view and dialog); the corporate surfaces: navy bar, opaque panels, nothing blurred |
 | `layout` | three columns on PC, the small-laptop and phone fallbacks |
 | `robustness` | blocked storage, damaged data and impossible dates, oversized imports, two tabs (including Due today skips), stale undo |
 | `safety` | CSV formula guard, undoing imports, the backup reminder, the error net, midnight, a speed budget at 10,000 entries |
