@@ -903,23 +903,23 @@
     if (inJob) {
       $("dayTitle").textContent = "Job";
       $("navDate").textContent = jobById(currentJob).text;
-      $("copyDayLabel").textContent = "Copy Job to Clipboard";
+      $("copyDayLabel").textContent = "Copy job";
     } else if (inTag) {
       $("dayTitle").textContent = "Tag";
       $("navDate").textContent = "#" + currentTag;
-      $("copyDayLabel").textContent = "Copy Tag to Clipboard";
+      $("copyDayLabel").textContent = "Copy tag";
     } else if (view === "week") {
       $("dayTitle").textContent = "Weekly Overview";
       $("navDate").textContent = weekLabel(currentDate).replace("Week of ", "");
-      $("copyDayLabel").textContent = "Copy Week to Clipboard";
+      $("copyDayLabel").textContent = "Copy week";
     } else if (view === "month") {
       $("dayTitle").textContent = "Monthly Calendar";
       $("navDate").textContent = monthLabel(currentDate);
-      $("copyDayLabel").textContent = "Copy Month to Clipboard";
+      $("copyDayLabel").textContent = "Copy month";
     } else {
       $("dayTitle").textContent = "Daily Log";
       $("navDate").textContent = dayHeading(currentDate);
-      $("copyDayLabel").textContent = "Copy Day to Clipboard";
+      $("copyDayLabel").textContent = "Copy day";
     }
 
     // the accessible name leads with the visible heading, then what clicking does
@@ -1514,7 +1514,7 @@
     box.innerHTML = "";
     var st = tagStats();
     var tags = tagsByUse();
-    $("tagCount").textContent = tags.length ? "· " + tags.length : "";
+    $("tagCount").textContent = tags.length ? String(tags.length) : "";
     if (!tags.length) {
       var none = document.createElement("span");
       none.className = "nothing";
@@ -1973,7 +1973,7 @@
     var active = activeJobs();
     var archivedN = jobs.length - active.length;
     if (archivedN === 0) showArchived = false;
-    $("jobCount").textContent = active.length ? "· " + active.length : "";
+    $("jobCount").textContent = active.length ? String(active.length) : "";
 
     var sorted = jobs.slice().sort(function (a, b) {
       if (!a.archived !== !b.archived) return a.archived ? 1 : -1;
@@ -2982,7 +2982,7 @@
   }
 
   function renderWishlist() {
-    $("wishCount").textContent = wishlist.length ? "· " + wishlist.length : "";
+    $("wishCount").textContent = wishlist.length ? String(wishlist.length) : "";
     renderQueue("w", $("wishList"), {
       grip: "⣿",
       emptyText: "Nothing queued",
@@ -2993,7 +2993,7 @@
 
   function renderRecurring() {
     renderRemind();
-    $("recCount").textContent = recurring.length ? "· " + recurring.length : "";
+    $("recCount").textContent = recurring.length ? String(recurring.length) : "";
     renderQueue("r", $("recList"), {
       grip: "⟳",
       emptyText: "No recurring tasks",

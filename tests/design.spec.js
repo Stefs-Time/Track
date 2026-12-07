@@ -1,5 +1,5 @@
 // The design's behaviour: a colour per job, and one look everywhere.
-// The glass itself (frost, contrast over the aurora) is in glass.spec.js.
+// The corporate surfaces and measured contrast are in contrast.spec.js.
 "use strict";
 
 const fs = require("node:fs");
@@ -73,16 +73,16 @@ for (const scheme of ["light", "dark"]) {
   test.describe("one look, on a " + scheme + " system", () => {
     test.use({ colorScheme: scheme });
 
-    test("the same glass look, with no theme switch and no leftover setting", async ({ page }) => {
+    test("the same corporate look, with no theme switch and no leftover setting", async ({ page }) => {
       // someone who had pinned the old light theme
       await seed(page, { "track.theme.v1": "light" });
       await page.goto("/");
       const bg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-      check(bg === rgb("#10121a"), "the page has the deep base under the aurora (" + bg + ")");
+      check(bg === rgb("#f3f5f8"), "the page has the light grey canvas (" + bg + ")");
       check(await page.locator("#themeBtn").count() === 0, "there is no theme button");
       check(await page.evaluate(() => !document.documentElement.hasAttribute("data-theme")), "no theme is pinned on the page");
       check(await page.evaluate(() => localStorage.getItem("track.theme.v1")) === null, "the old theme setting is tidied away");
-      check(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme) === "dark", "native controls (date picker, scrollbars) match");
+      check(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme) === "light", "native controls (date picker, scrollbars) match");
     });
   });
 }

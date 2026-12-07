@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#10121a">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0f1e36">
 <meta name="description" content="Docket — a daily work log. Record what you did each day, group it by job, and copy it straight into an email, timesheet or invoice. Works offline; your data stays on your device.">
 <meta name="application-name" content="Docket">
 <meta name="apple-mobile-web-app-title" content="Docket">
 <title>Docket — Daily Work Log</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff6a3d'/%3E%3Crect x='9' y='6.5' width='14' height='20' rx='3' fill='none' stroke='%231d1b18' stroke-width='2.2'/%3E%3Crect x='12' y='4' width='8' height='4.5' rx='1.6' fill='%231d1b18'/%3E%3Cpath d='M12.2 16.4l2.7 2.7 5-5.4' fill='none' stroke='%231d1b18' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff6a3d'/%3E%3Crect x='9' y='6.5' width='14' height='20' rx='3' fill='none' stroke='%231d1b18' stroke-width='2.2'/%3E%3Crect x='12' y='4' width='8' height='4.5' rx='1.6' fill='%231d1b18'/%3E%3Cpath d='M12.2 16.4l2.7 2.7 5-5.4' fill='none' stroke='%231d1b18' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Crect x='9' y='6.5' width='14' height='20' rx='3' fill='none' stroke='%23ffffff' stroke-width='2.2'/%3E%3Crect x='12' y='4' width='8' height='4.5' rx='1.6' fill='%23ffffff'/%3E%3Cpath d='M12.2 16.4l2.7 2.7 5-5.4' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Crect x='9' y='6.5' width='14' height='20' rx='3' fill='none' stroke='%23ffffff' stroke-width='2.2'/%3E%3Crect x='12' y='4' width='8' height='4.5' rx='1.6' fill='%23ffffff'/%3E%3Cpath d='M12.2 16.4l2.7 2.7 5-5.4' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -110,22 +110,26 @@
 
   <main class="main" id="main" tabindex="-1">
     <section class="hero">
-      <p class="eyebrow" id="dayTitle"></p>
-      <div class="datenav">
-        <button class="arrow" id="prevDay" data-tip="Previous day — shortcut: ←" aria-label="Previous"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></span></button>
-        <div class="datewrap">
-          <button type="button" class="bigdate" id="navDate" data-tip="Pick a date from the calendar" aria-label="Pick a date"></button>
-          <input type="date" id="datePick" tabindex="-1" aria-label="Date">
+      <div class="hero-title">
+        <p class="eyebrow" id="dayTitle"></p>
+        <div class="datenav">
+          <div class="navgroup" role="group" aria-label="Move between dates">
+            <button class="arrow" id="prevDay" data-tip="Previous day — shortcut: ←" aria-label="Previous"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></span></button>
+            <button class="todaybtn" id="todayBtn" data-tip="Back to today — shortcut: T">Today</button>
+            <button class="arrow" id="nextDay" data-tip="Next day — shortcut: →" aria-label="Next"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
+          </div>
+          <div class="datewrap">
+            <button type="button" class="bigdate" id="navDate" data-tip="Pick a date from the calendar" aria-label="Pick a date"></button>
+            <input type="date" id="datePick" tabindex="-1" aria-label="Date">
+          </div>
         </div>
-        <button class="arrow" id="nextDay" data-tip="Next day — shortcut: →" aria-label="Next"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
       </div>
-      <div class="side-actions">
-        <button id="copyDay" data-tip="Date heading + bulleted list — ready to paste into an email or invoice. Shortcut: C"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span><span id="copyDayLabel">Copy Day to Clipboard</span></button>
-        <button id="copyPlain" data-tip="Just the lines, one per line — no date heading"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span>Copy Items Only</button>
-        <button id="logJobBtn" style="display:none" data-tip="Set this as the job and start logging on the open day — shortcut: N"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span>Log Work on This Job</button>
+      <div class="side-actions" role="group" aria-label="Copy, print and report">
+        <button id="copyDay" data-tip="Date heading + bulleted list, copied to the clipboard — ready to paste into an email or invoice. Shortcut: C"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span><span id="copyDayLabel">Copy day</span></button>
+        <button id="copyPlain" data-tip="Just the lines, one per line, copied to the clipboard — no date heading"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span>Copy items</button>
+        <button id="logJobBtn" style="display:none" data-tip="Set this as the job and start logging on the open day — shortcut: N"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span>Log work on this job</button>
         <button id="printBtn" data-tip="Print this view as a tidy report, or save it as a PDF — shortcut: Ctrl+P"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></span>Print / PDF</button>
         <button id="reportBtn" data-tip="Pull out any dates and any job — to print, copy or open in Excel. Shortcut: R"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 17v-3M12 17v-5M15 17v-2"/></svg></span>Reports</button>
-        <button id="todayBtn" data-tip="Back to today — shortcut: T"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M12 14h.01"/></svg></span>Jump to Today</button>
       </div>
     </section>
 
@@ -216,7 +220,7 @@
       <ul>
         <li>Type what you did in the box and press <kbd>Enter</kbd> — it's saved instantly.</li>
         <li>The tiles above the log count the open day, its week and its month — click <b>This week</b> or <b>This month</b> to open that view. The small bars chart the <b>last 14 days</b>; click a bar to jump to that day.</li>
-        <li>Move between days with the <b>‹ ›</b> arrows, or <b>click the big date</b> to open a calendar.</li>
+        <li>Move between days with the <b>‹ ›</b> arrows (<b>Today</b> sits between them), or <b>click the date</b> to open a calendar.</li>
         <li>Hover an entry and click the <b>✎ pencil</b> to edit it (Save/Cancel), or <b>✕</b> to delete it — in the Day, Week and Job views alike.</li>
         <li><b>Reorder a day</b> by dragging an entry up or down — in the Day, Week or Job view. Or Tab to its handle (the number, or the coloured dot) and press <kbd>↑</kbd> <kbd>↓</kbd>. On a touch screen, use the ▲ ▼ buttons beside each entry.</li>
         <li>In the <b>Week</b> view, the <b>+</b> on a day's card adds an entry to that day without leaving the week.</li>
@@ -230,7 +234,7 @@
         <li>Doing several things for the same client, site or project? Pick it from the <b>Job</b> dropdown left of the entry box, or type a new name — every entry you add goes against that job.</li>
         <li>The job <b>stays set</b>, so you can log a run of entries in a row. Click its <b>✕</b> (or empty the box) to stop.</li>
         <li>Entries show their job as a small pill — <b>click the pill</b>, or the job in the sidebar's <b>Jobs</b> list, to open the <b>Job view</b>: every entry on that job, across every day, with totals.</li>
-        <li>In the Job view, <b>Copy Job</b> gives you the job name plus each day's work — ready for an invoice.</li>
+        <li>In the Job view, <b>Copy job</b> gives you the job name plus each day's work — ready for an invoice.</li>
         <li>Wishlist and recurring items take a job too — the <b>Job</b> box appears under their add box when you click into it, and their <b>✎ pencil</b> changes it. Logging one on a day carries its job onto the entry.</li>
         <li>The Job view lists the job's <b>wishlist and recurring items</b> above its logged work — click <b>↳</b> to log one on the open day.</li>
         <li><b>Drag</b> an entry, wishlist or recurring item onto a job in the sidebar (or onto an open Job view) to link it to that job.</li>
@@ -269,16 +273,16 @@
 
       <h3><span class="tick">●</span> Copy &amp; paste</h3>
       <ul>
-        <li><b>Copy Day to Clipboard</b> copies the date plus a bulleted list — ready to paste into an email, timesheet or invoice.</li>
-        <li><b>Copy Items Only</b> copies just the lines, no date heading.</li>
+        <li><b>Copy day</b> copies the date plus a bulleted list to the clipboard — ready to paste into an email, timesheet or invoice.</li>
+        <li><b>Copy items</b> copies just the lines, no date heading.</li>
       </ul>
 
       <h3><span class="tick">●</span> Print &amp; PDF reports</h3>
       <ul>
-        <li><b>Print / PDF</b> (or <kbd>Ctrl</kbd> <kbd>P</kbd>) prints whatever is open as a tidy report in Docket's colours — the <b>day</b>, <b>week</b>, <b>month</b> or <b>job</b>.</li>
+        <li><b>Print / PDF</b> (or <kbd>Ctrl</kbd> <kbd>P</kbd>) prints whatever is open as a tidy, branded report — the <b>day</b>, <b>week</b>, <b>month</b> or <b>job</b>.</li>
         <li>Each report has its totals, a <b>By job</b> split showing where the time went, and every entry by day with its job's colour. A job's report ends with what's still to do on it.</li>
         <li>Choose <i>Save as PDF</i> in the print dialog to keep it or attach it to an email or invoice. Leave <i>Background graphics</i> ticked in the print dialog.</li>
-        <li>Two styles, chosen under <b>Reports</b>: <b>Glass</b> is Docket's dark look, best saved as a PDF; <b>Paper</b> is white and ink-friendly, best for a printer. Docket remembers your choice.</li>
+        <li>Two styles, chosen under <b>Reports</b>: <b>Branded</b> has Docket's navy title band and colour, best saved as a PDF; <b>Paper</b> is plain and ink-friendly, best for a printer. Docket remembers your choice.</li>
       </ul>
 
       <h3><span class="tick">●</span> Reports — for the paperwork</h3>
@@ -299,7 +303,7 @@
       <ul>
         <li>Switch views with the <b>Day / Week / Month</b> tabs. The <b>‹ ›</b> arrows then step by day, week or month.</li>
         <li><b>Week</b> shows the whole week's entries at a glance, with empty days folded to a slim row (their <b>+</b> still adds to them); <b>Month</b> is a calendar with counts per day.</li>
-        <li>Click any day in either view to open it. The copy buttons follow the view — in Month view, <b>Copy Month</b> gives you the full month-to-date list, ready to paste.</li>
+        <li>Click any day in either view to open it. The copy buttons follow the view — in Month view, <b>Copy month</b> gives you the full month-to-date list, ready to paste.</li>
       </ul>
 
       <h3><span class="tick">●</span> Keyboard shortcuts</h3>
@@ -464,7 +468,7 @@ Archived,,Garden shed</pre>
       <p class="rsum" id="repSum" aria-live="polite"></p>
       <fieldset class="rstyle">
         <legend>Print style <span>— used by every Print / PDF</span></legend>
-        <label class="copt"><input type="radio" name="repStyle" id="repGlass"><span class="ct"><b>Glass</b><span>Docket's dark look — best saved as a PDF</span></span></label>
+        <label class="copt"><input type="radio" name="repStyle" id="repGlass"><span class="ct"><b>Branded</b><span>Navy title band and colour — best saved as a PDF</span></span></label>
         <label class="copt"><input type="radio" name="repStyle" id="repPaper"><span class="ct"><b>Paper</b><span>White and ink-friendly — best for a printer</span></span></label>
       </fieldset>
     </div>
@@ -568,7 +572,7 @@ Archived,,Garden shed</pre>
             <h3 class="ov-h3" id="ovShare"><span>Share</span>From log to paperwork in one click</h3>
             <ul class="ov-feats">
               <li><span class="ov-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 17v-3M12 17v-5M15 17v-2"/></svg></span><b>Reports for any period</b><span>Last week, last month, this year or your own dates — every job, or just one.</span></li>
-              <li><span class="ov-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></span><b>Print &amp; PDF, two ways</b><span>Glass for a striking PDF. Paper for the office printer.</span></li>
+              <li><span class="ov-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></span><b>Print &amp; PDF, two ways</b><span>Branded for a polished PDF. Paper for the office printer.</span></li>
               <li><span class="ov-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg></span><b>Straight into Excel</b><span>One row per entry — date, day, task, job — ready to sort, filter and total.</span></li>
               <li><span class="ov-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span><b>Copy, ready to paste</b><span>A dated, bulleted summary for an email, a timesheet or an invoice.</span></li>
               <li><span class="ov-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8zM7 7h.01"/></svg></span><b>Tags across jobs</b><span>Type #install or #admin. Slice the log, and its reports, by kind of work.</span></li>

@@ -48,7 +48,7 @@ test("archive a finished job, find it again, and bring it back", async ({ page }
   let s = await state(page);
   check(s.jobs.find((j) => j.id === "j3").archived === true, "the job is saved as archived");
   check(await jobRow(page, "j3").count() === 0, "it leaves the Jobs list");
-  check(await page.textContent("#jobCount") === "· 2", "the count is of active jobs");
+  check(await page.textContent("#jobCount") === "2", "the count is of active jobs");
   check(!(await jobOptions(page)).includes("Garden shed"), "the job boxes stop suggesting it");
   check(await page.inputValue("#newJob") === "", "a Job box set to it is cleared");
   check(s.tasks[OLD][0].job === "j3" && s.wish.find((w) => w.id === "w2").job === "j3", "everything on it keeps its job");
@@ -135,15 +135,15 @@ test("print a job as a report that looks like the app", async ({ page }) => {
   check(JSON.stringify(await r.locator(".rp-todo li").allTextContents()) === JSON.stringify(["Order paint"]), "what's still to do is listed");
   check(await r.locator(".rp-split").count() === 0, "no By job split on a job's own report");
 
-  // printed, only the report shows — in the app's own glass look, edge to edge
+  // printed, only the report shows — in the app's own branded look
   await page.emulateMedia({ media: "print", colorScheme: "dark" });
   check(await r.isVisible(), "the report prints");
   check(!(await page.isVisible(".app")) && !(await page.isVisible(".mast")), "the app itself doesn't");
-  check(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor) === "rgb(16, 18, 26)", "on the app's dark backdrop");
-  check((await page.evaluate(() => getComputedStyle(document.body, "::before").backgroundImage)).includes("radial-gradient"), "…with the aurora behind it");
-  check(Number((await r.locator(".rp-dbody").first().evaluate((el) => getComputedStyle(el).backgroundColor)).match(/[\d.]+/g)[3]) < 0.3, "day cards are glass, like the app's");
+  check(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor) === "rgb(255, 255, 255)", "on a white page, whatever the system's colour scheme");
+  check(await r.locator(".rp-head").evaluate((el) => getComputedStyle(el).backgroundColor) === "rgb(15, 30, 54)", "…under the app's navy title band");
+  check(await r.locator(".rp-dbody").first().evaluate((el) => getComputedStyle(el).backgroundColor) === "rgb(246, 248, 251)", "day cards are tinted, like the app's panels");
   check(await r.locator(".rp-frame thead .rp-margin").count() === 1 && await r.locator(".rp-frame tfoot .rp-margin").count() === 1, "every page gets its own top and bottom margin");
-  check(await page.evaluate(() => getComputedStyle(document.documentElement).printColorAdjust) === "exact", "the backdrop is printed, not dropped");
+  check(await page.evaluate(() => getComputedStyle(document.documentElement).printColorAdjust) === "exact", "the band and tints are printed, not dropped");
   check(await r.locator(".rp-stat").first().evaluate((el) => getComputedStyle(el).printColorAdjust) === "exact", "colours are printed, not dropped");
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.emulateMedia({ media: "screen", colorScheme: "light" });

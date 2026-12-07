@@ -109,7 +109,7 @@ test("the + buttons, the floating +, and the dialogs' ✕", async ({ page }) => 
   const s = await state(page);
   check(s.jobs[0].text === "Garden shed" && s.wish[0].text === "Order paint" && s.rec[0].text === "Timesheet" && s.tasks[T][0].text === "Measured up",
     "each + adds what's typed, just like Enter");
-  check(await page.textContent("#wishCount") === "· 1" && await page.textContent("#recCount") === "· 1", "the list counts update");
+  check(await page.textContent("#wishCount") === "1" && await page.textContent("#recCount") === "1", "the list counts update");
 
   // a job set for the next recurring task, then cleared with its ✕
   await page.click("#newRec");

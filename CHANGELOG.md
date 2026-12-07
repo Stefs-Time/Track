@@ -2,6 +2,48 @@
 
 All notable changes to Docket. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [4.0.0] — 2026-12-07
+
+A complete redesign of the look and feel, for a calm, professional tool.
+No feature is removed and saved data is unchanged: logs, backups and
+settings from 3.x carry straight over.
+
+### Changed
+- **A corporate look.** A navy application bar, white panels on a cool grey
+  canvas, hairline borders, quiet shadows and one corporate-blue accent
+  replace the dark aurora glass and orange accent. Surfaces are opaque and
+  nothing is blurred, so text is crisp on every screen and long lists draw
+  faster.
+- **A clearer page header.** Every view opens with where you are, a joined
+  **‹ Today ›** date navigator beside the date (Today moved from the action
+  row into it), and one row of actions: the main one solid blue, the rest
+  secondary.
+- **Shorter, sentence-case labels:** Copy day / week / month / job / tag,
+  Copy items, Log work on this job. Tooltips still say exactly what each does.
+- **Figures read like a dashboard:** each tile's label sits above its
+  number, and the open day is marked with an accent edge.
+- **The log reads like a table:** full-width rows with the job's colour down
+  the left edge; job tags are square-cornered labels.
+- **The Month view is a desk calendar:** days ruled off by hairlines, today
+  circled in blue, still shaded by each day's busiest job.
+- **Side panels** have small-caps section headings with count badges
+  (the counts are now plain numbers).
+- **Dialogs** have a header rule and a grey footer bar; messages and
+  tooltips are dark on the light page.
+- **Printed reports:** the default style is now **Branded** (was Glass): a
+  navy title band, a solid first figure and tinted day cards on a white page.
+  **Paper** stays plain and ink-friendly, in cool dark ink. Your stored
+  choice carries over.
+- **Docket at a glance** and its PDF are redone in the new look: a navy
+  cover, white pages.
+- **App icon** is now a blue tile with a white mark.
+
+### Tests
+- `glass.spec.js` is now `contrast.spec.js`: it still measures every piece
+  of text against the real pixels behind it, now skipping lines partly
+  scrolled out of a panel (their box runs past the panel's edge), and checks
+  the corporate surfaces instead of the glass.
+
 ## [3.5.0] — 2026-11-30
 
 The roadmap's "Next" four.

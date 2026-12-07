@@ -165,7 +165,7 @@ rename to Docket keeps loading.
 | `track.helpseen.v1` | Whether the first-run guide has been shown |
 | `track.theme.v1` | No longer used (the light/dark choice, before 3.0). Removed when Docket opens |
 | `track.lastbackup.v1` | The last export: `{ "at": "YYYY-MM-DD", "entries": n }`, for the backup reminder |
-| `track.printstyle.v1` | `paper` when the ink-friendly print style is chosen; absent means Glass |
+| `track.printstyle.v1` | `paper` when the ink-friendly print style is chosen; absent means Branded (called Glass before 4.0) |
 | `track.persist.v1` | Whether persistent storage was requested: `asked`, `granted` or `declined` |
 | `track.skipped.v1` | Recurring tasks skipped today: `{ "day": "YYYY-MM-DD", "ids": [...] }`; ignored once the day has passed |
 | `track.phrases.hidden.v1` | Quick add suggestions turned off with ✕: a list of `"<words, lower case>\u0001<job id>"` keys (newest 300) |
