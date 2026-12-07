@@ -17,9 +17,9 @@ It comes two ways, from the same code:
 - **Wishlist and Recurring.** Queue things to do, or keep often-repeated tasks. Both can carry a job, and logging one (↳ or drag) carries the job onto the entry.
 - **Recurring tasks on a schedule.** Tick the days a task is due (a Friday timesheet, weekday site checks) and it's offered under **Due today** at the top of today's log: one click logs it, ✕ skips it for the day.
 - **Archive finished jobs.** They leave the Jobs list and the job boxes, but keep all their work. **Show archived** finds them; logging new work on one brings it back.
-- **Print / PDF reports.** Print the open day, week, month or job (the button, or Ctrl+P) as a report in Docket's own glass look, edge to edge: totals, a By-job split, every entry by day in its job's colour, and for a job, what's still to do. Save as PDF to email it with an invoice.
+- **Print / PDF reports.** Print the open day, week, month or job (the button, or Ctrl+P) as a branded report in Docket's own look: totals, a By-job split, every entry by day in its job's colour, and for a job, what's still to do. Save as PDF to email it with an invoice.
 - **Reports for the paperwork.** **Reports** (or `R`) pulls out any stretch of the log — last week, last month, this year or your own dates — for every job, one job, or entries with none. Print it, copy it as text, or save it as a sheet for Excel with one row per entry.
-- **Two print styles.** *Glass* is Docket's dark look, best saved as a PDF. *Paper* is white and ink-friendly, best for a printer. Docket remembers which you use.
+- **Two print styles.** *Branded* has Docket's navy title band and colour, best saved as a PDF. *Paper* is plain and ink-friendly, best for a printer. Docket remembers which you use.
 - **Paste a whole list.** Paste several lines into the empty entry box and each becomes its own entry, on the job in the Job box. Bullets and numbering are dropped, and Undo takes the whole paste back. Works in the Wishlist and Recurring boxes too.
 - **Tags.** Type `#install`, `#admin` or any `#word` in an entry. The **Tags** list counts them; click one (or a tag in an entry) for the **Tag view**: that kind of work across every job, with Copy and Print. Reports filter by tag too. Tags live in the entry text, so every backup, CSV and search already carries them.
 - **Quick add.** Under the entry box, chips offer what you've logged on two or more days in the last four months, on jobs still going. One tap logs it on the open day with its job; ✕ stops one being suggested. Nothing to set up.
@@ -33,7 +33,7 @@ It comes two ways, from the same code:
 - **A colour per job.** Each job's colour runs through its pills, entries, calendar bars and Job view, so you can tell work apart at a glance. Click a job's dot to change it.
 - **Month calendar.** Each day is shaded in its busiest job's colour, deeper the busier it was, with the day's jobs named and a bar showing how the day split.
 - **A calm week.** Days with work show as cards; empty days fold to a slim row, so the week reads at a glance.
-- **Glass.** Frosted, translucent panels floating over a deep aurora of cool colour, with one orange accent. The same on every device, day or night, with no theme to choose. Devices set to *reduce transparency* get the same layout on solid surfaces.
+- **A professional, corporate look.** A navy application bar, white panels on a cool grey canvas, hairline borders and one corporate-blue accent. Each view has a clear page header: where you are, a ‹ Today › date navigator, and one primary action with the rest as secondary buttons. The same on every device, with no theme to choose.
 - **Copy to clipboard.** Copy the open day, week, month or job as a dated bulleted list, or just the lines.
 - **Undo** for deletes, moves, links, archiving, skips, imports and **Clear data** — the button, or Ctrl+Z for a minute afterwards.
 - **Import and export.** JSON is the exact backup, photos included. CSV opens in Excel and carries everything except photos, including jobs, archived jobs and recurring schedules. See [docs/DATA-FORMAT.md](docs/DATA-FORMAT.md).
@@ -94,7 +94,7 @@ Local settings go in an optional `.env` (copy `.env.example`); the server reads 
 ```
 src/
   index.html             page markup, including the built-in guide
-  styles.css             all styles: design tokens, the glass, print
+  styles.css             all styles: design tokens, components, print
   app.js                 all behaviour (plain JS, no framework, no runtime deps)
   sw.js                  service worker (offline support)
   manifest.webmanifest   PWA manifest

@@ -98,7 +98,7 @@ test("Reports: pick a period and a job, then copy it or open it in Excel", async
   check(errors.length === 0, "no page errors " + JSON.stringify(errors));
 });
 
-test("Reports print in Glass or Paper, and Paper sticks for every print", async ({ page }) => {
+test("Reports print Branded or on Paper, and Paper sticks for every print", async ({ page }) => {
   await seed(page, seedData());
   await page.goto("/");
   await stubPrint(page);
@@ -106,7 +106,7 @@ test("Reports print in Glass or Paper, and Paper sticks for every print", async 
   const rootBg = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
 
   await page.click("#reportBtn");
-  check(await page.isChecked("#repGlass"), "Glass is the print style to begin with");
+  check(await page.isChecked("#repGlass"), "Branded is the print style to begin with");
   await page.selectOption("#repPeriod", "lastmonth");
   await page.click("#repPrint");
   check(await page.evaluate(() => window.printed) === 1, "Print / PDF opens the print dialog");
@@ -120,7 +120,9 @@ test("Reports print in Glass or Paper, and Paper sticks for every print", async 
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   check(await r.locator(".rp-kind").textContent() === "Report", "the chosen report is what prints");
   await page.emulateMedia({ media: "print" });
-  check(await rootBg() === "rgb(16, 18, 26)", "Glass prints on the dark backdrop");
+  check(await rootBg() === "rgb(255, 255, 255)", "Branded prints on a white page");
+  check(await r.locator(".rp-head").evaluate((el) => getComputedStyle(el).backgroundColor) === "rgb(15, 30, 54)", "…under a navy title band");
+  check(await r.locator(".rp-dbody").first().evaluate((el) => getComputedStyle(el).backgroundColor) === "rgb(246, 248, 251)", "…with tinted day cards");
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.emulateMedia({ media: "screen" });
 
@@ -133,9 +135,9 @@ test("Reports print in Glass or Paper, and Paper sticks for every print", async 
   check(await r.locator(".rp-list li").count() === 2 && await r.locator(".rp-pill").count() === 0, "only that job's entries");
   await page.emulateMedia({ media: "print" });
   check(await rootBg() === "rgb(255, 255, 255)", "Paper prints on white");
-  check(await page.evaluate(() => getComputedStyle(document.body, "::before").display) === "none", "…with no backdrop");
+  check(await r.locator(".rp-head").evaluate((el) => getComputedStyle(el).backgroundColor) === "rgba(0, 0, 0, 0)", "…with no title band to soak up ink");
   check(await r.locator(".rp-dbody").first().evaluate((el) => getComputedStyle(el).backgroundColor) === "rgb(255, 255, 255)", "…and white cards");
-  check(await r.locator(".rp-t").first().evaluate((el) => getComputedStyle(el).color) === "rgb(29, 27, 24)", "…in dark ink");
+  check(await r.locator(".rp-t").first().evaluate((el) => getComputedStyle(el).color) === "rgb(29, 36, 51)", "…in dark ink");
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.emulateMedia({ media: "screen" });
 
@@ -151,7 +153,7 @@ test("Reports print in Glass or Paper, and Paper sticks for every print", async 
   await page.check("#repGlass");
   await page.click("#reportClose");
   await page.click("#printBtn");
-  check(!(await r.evaluate((el) => el.classList.contains("paper"))), "switching back to Glass takes effect straight away");
+  check(!(await r.evaluate((el) => el.classList.contains("paper"))), "switching back to Branded takes effect straight away");
 });
 
 test("paste a list: one entry per line, on the job, undone in one go", async ({ page }) => {

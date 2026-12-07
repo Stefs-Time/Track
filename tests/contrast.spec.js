@@ -1,7 +1,7 @@
-// The glass look, measured from real pixels. Panels are translucent over a
-// coloured backdrop, and axe-core can only reason about flat colours — so this
-// takes a screenshot and checks every piece of text against what is actually
-// painted behind it (WCAG AA: 4.5:1, or 3:1 for large text).
+// Contrast, measured from real pixels. axe-core reasons about declared
+// colours; this takes a screenshot and checks every piece of text against
+// what is actually painted behind it (WCAG AA: 4.5:1, or 3:1 for large text),
+// so tints mixed from job colours, the navy bar and overlays are all covered.
 "use strict";
 
 const { test, devices } = require("@playwright/test");
@@ -61,6 +61,16 @@ async function lowContrast(page) {
       // skip text that is covered (a dialog over the page) or not shown
       const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!top || !(top === el || el.contains(top) || top.contains(el))) continue;
+      // skip a line partly scrolled out of a panel: its box runs past the
+      // panel's edge, so the pixels read there aren't what's behind the text
+      let clipped = false;
+      for (let a = el.parentElement; a && !clipped; a = a.parentElement) {
+        const o = getComputedStyle(a);
+        if (o.overflowX === "visible" && o.overflowY === "visible") continue;
+        const c = a.getBoundingClientRect();
+        clipped = r.top < c.top - 1 || r.bottom > c.bottom + 1 || r.left < c.left - 1 || r.right > c.right + 1;
+      }
+      if (clipped) continue;
       const cs = getComputedStyle(el);
       if (cs.visibility === "hidden") continue;
       let alpha = 1;
@@ -104,7 +114,7 @@ for (const [where, use] of [["a computer", { viewport: { width: 1600, height: 90
   test.describe("on " + where, () => {
     test.use(use);
 
-    test("text on glass keeps WCAG AA contrast against what is really behind it", async ({ page }) => {
+    test("text keeps WCAG AA contrast against what is really behind it", async ({ page }) => {
       await seed(page, seedData());
       await page.goto("/");
       for (const [name, go] of VIEWS) {
@@ -120,22 +130,17 @@ for (const [where, use] of [["a computer", { viewport: { width: 1600, height: 90
   });
 }
 
-test("the glass: frosted panes over the aurora, and solid surfaces for those who ask", async ({ page }) => {
+test("the corporate look: opaque panels on a grey canvas under a navy bar, nothing blurred", async ({ page }) => {
   await seed(page, seedData());
   await page.goto("/");
-  const blur = (sel) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).backdropFilter);
-  for (const sel of [".mast", ".side", ".addcard", ".sheet", ".stat"]) {
-    check((await blur(sel)).includes("blur("), sel + " is frosted");
+  const css = (sel, prop) => page.locator(sel).first().evaluate((el, p) => getComputedStyle(el)[p], prop);
+  check(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) === "rgb(243, 245, 248)", "the canvas is a cool light grey");
+  check(await css(".mast", "backgroundColor") === "rgb(15, 30, 54)", "the application bar is navy");
+  for (const sel of [".side", ".addcard", ".sheet", ".stat", ".mast"]) {
+    check(/^rgb\(/.test(await css(sel, "backgroundColor")), sel + " is opaque, so its contrast is exactly what the tokens say");
+    check(await css(sel, "backdropFilter") === "none", sel + " isn't blurred (cheap to draw, crisp on any screen)");
   }
-  check(!(await blur("ol.items li.entry")).includes("blur("), "rows inside a pane are not blurred themselves (keeps long lists quick)");
-  check((await page.evaluate(() => getComputedStyle(document.body, "::before").backgroundImage)).includes("radial-gradient"), "the aurora is behind everything");
-  const alpha = await page.locator(".sheet").evaluate((el) => Number((getComputedStyle(el).backgroundColor.match(/[\d.]+/g) || [])[3]));
-  check(alpha > 0 && alpha < 0.3, "cards are translucent (alpha " + alpha + ")");
-
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
-  const solid = await page.locator(".sheet").evaluate((el) => getComputedStyle(el).backgroundColor);
-  check(/^rgb\(/.test(solid), "with “reduce transparency” on, cards are solid: " + solid);
-  check((await blur(".sheet")) === "none", "…and nothing is blurred");
-  check(await page.evaluate(() => getComputedStyle(document.body, "::before").display) === "none", "…and the aurora is off");
+  check(await css(".sheet", "backgroundColor") === "rgb(255, 255, 255)", "cards are white");
+  check(await css(".side-actions button:first-child", "backgroundColor") === "rgb(29, 78, 216)", "the view's main action is the one solid blue button");
+  check(await page.evaluate(() => getComputedStyle(document.body, "::before").backgroundImage) === "none", "no decorative backdrop behind the panels");
 });

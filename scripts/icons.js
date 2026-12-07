@@ -13,7 +13,7 @@ const DIR = path.join(__dirname, "..", "src", "icons");
 const svg = fs.readFileSync(path.join(DIR, "icon.svg"), "utf8");
 // the icon's own rounded tile, so maskable versions can go full-bleed
 const TILE = /<rect width="512" height="512" rx="\d+" fill="(#[0-9a-f]+)"\/>/i;
-const tileColour = (svg.match(TILE) || [])[1] || "#ff6a3d";
+const tileColour = (svg.match(TILE) || [])[1] || "#1d4ed8";
 
 // [file, size, maskable] — maskable icons keep the glyph inside the 80% safe
 // zone on a full-bleed background, because the OS crops them to its own shape

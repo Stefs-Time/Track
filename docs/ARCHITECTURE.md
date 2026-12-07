@@ -130,31 +130,28 @@ by the renderer. Focus is restored explicitly afterwards (`refocusEntry`).
   `--surface`, `--accent`, `--job`, …), never literal colours, so the palette
   can be retuned in one place and the job colours keep working. Muted text (`--ink-3`) is tuned to
   pass WCAG AA on every surface; the accessibility test checks it.
-- **One look: aurora glass.** There is a single palette and no light/dark
-  switch; `color-scheme: dark` keeps native controls (date picker,
-  scrollbars) in step, and the system's own setting changes nothing. Printed
-  reports use the same look, edge to edge.
-- **How the glass is built.** The aurora is one fixed layer (`body::before`,
-  four radial gradients, no animation). Surfaces are translucent white
-  (`--panel`, `--surface`, `--sunk`), and only whole panes carry
-  `backdrop-filter` — the top bar, side panels, main-column cards, dialogs
-  and messages, all listed in the "Glass" block at the end of `styles.css`.
-  Rows inside a pane are never blurred, so a long list costs nothing extra.
-  Anything that floats over content (dialogs) uses the dense `--solid`.
-  Under `prefers-reduced-transparency: reduce` the tokens become opaque and
-  the aurora and blur are switched off.
-- **Text must stay readable on glass.** axe-core can only reason about flat
-  colours, so `glass.spec.js` measures contrast from a screenshot: every
-  piece of text against the pixels really behind it, on a computer and a
-  phone, in each view. Changing the aurora, a surface alpha or a text
-  colour is safe as long as that test passes.
-- **Soft fills stay neutral.** Orange washed thinly over a dark surface
-  reads as brown, so soft fills never use the accent directly, and the
-  aurora uses cool hues only. Use `--wash` for a raised soft surface (Due
+- **One look: corporate.** There is a single palette and no light/dark
+  switch; `color-scheme: light` keeps native controls (date picker,
+  scrollbars) in step, and the system's own setting changes nothing. A navy
+  application bar (`--nav`), white panels and cards (`--panel`, `--surface`)
+  on a cool grey canvas (`--bg`), hairline borders (`--line`, `--line-2`) and
+  one corporate-blue accent (`--accent`, darker `--accent-2` on hover).
+- **Surfaces are opaque and nothing is blurred.** Every token is a solid
+  colour, so a token's contrast is the contrast on screen, and long lists
+  cost nothing extra to draw. The only translucency is the dimmed backdrop
+  behind dialogs and the soft tints mixed from job colours.
+- **One primary action per area.** The first button in the view's toolbar
+  (`.side-actions`), the composer's Add and each dialog's main button are
+  solid blue; everything else is a white, bordered secondary button.
+- **Text contrast is measured, not assumed.** axe-core reasons about declared
+  colours, so `contrast.spec.js` also measures from a screenshot: every piece
+  of text against the pixels really behind it, on a computer and a phone, in
+  each view and dialog. Changing a token is safe as long as that test passes.
+- **Soft fills stay neutral.** Use `--wash` for a raised soft surface (Due
   today, reminders), `--bar` for activity bars and `--heat-base` with
-  `--heat-1/2/3` for calendar shading. The accent itself is for solid
-  marks (as a gradient, `--accent` to `--accent-2`), borders, text and
-  focus rings. `design.spec.js` checks the soft surfaces are not warm.
+  `--heat-1/2/3` for calendar shading. The accent is for solid marks,
+  accent edges (`inset 3px 0 0 var(--accent)`), text and focus rings.
+  `design.spec.js` checks the soft surfaces are not warm.
 - **Job colour is set once, on the container.** `tintJob(el, id)` sets
   `--job`; children read it. A Month cell carries its busiest job's colour,
   and a Jobs row also carries `--share` for its bar.
@@ -279,25 +276,22 @@ job. The Print / PDF button and `beforeprint` (Ctrl+P, the browser menu) add
 the report. `afterprint` removes the class. The button won't print an empty
 period; it says so instead.
 
-The report is the app's aurora glass on the page, edge to edge:
+The report is in the app's own look, on a white page:
 
-- `@page { margin: 0 }` lets the dark base (on `html`) and the aurora (the
-  same fixed `body::before` layer, which repeats on every printed page)
-  reach the paper's edge.
-- With no page margins, the report supplies its own. `buildReport` puts
-  everything in one cell of a table (`.rp-frame`) whose empty `<thead>` and
-  `<tfoot>` repeat on each page: they are every page's top and bottom
+- `@page { margin: 0 }`; the report supplies its own margins. `buildReport`
+  puts everything in one cell of a table (`.rp-frame`) whose empty `<thead>`
+  and `<tfoot>` repeat on each page: they are every page's top and bottom
   margin. Side margins are padding on `body`.
-- Paper can't blur, so the print block's glass is plain translucent white
-  (`--p-glass`); over smooth gradients it looks the same. The block has its
-  own `--p-*` tokens in points, mirroring the screen tokens.
+- The print block has its own `--p-*` tokens in points, mirroring the screen
+  tokens: a navy title band (`--p-band`), the first figure solid
+  (`--p-hero`), tinted cards (`--p-card`) and job colours throughout.
 - `print-color-adjust: exact` on the root, body and report keeps the
-  backdrop, tiles, bars and job colours from being dropped.
+  band, tiles, bars and job colours from being dropped.
 
-That glass report is heavy on ink, so there is a second style, **Paper**:
+That **Branded** report uses colour fills, so there is a second style, **Paper**:
 `buildReport` adds `.paper` to the report and `preparePrint` adds
 `print-paper` to the body, and one block at the end of the print CSS swaps
-the `--p-*` tokens for a light palette on white with no backdrop. The
+the `--p-*` tokens for dark ink on white, with hairlines and no fills. The
 choice is a stored preference (`track.printstyle.v1`), set in the Reports
 dialog and used by every print.
 
@@ -322,10 +316,9 @@ in one place.
   reflow to one column on a phone.
 - **On paper** (`body.print-overview`, set by `preparePrint` whenever the
   dialog is open) each `.ov-page` is exactly one A4 sheet, edge to edge, with
-  its own aurora background. Animations are switched off in print, because
-  printing restarts them and the dialog's fade-in would print invisible.
-  Gradient-filled headline words print in a solid accent, as some PDF
-  viewers draw a hairline box around gradient-clipped text.
+  its own background (the cover is navy, the rest white). Animations are
+  switched off in print, because printing restarts them and the dialog's
+  fade-in would print invisible.
 - **Fitting each sheet.** Fonts differ between computers, and a wider one
   (DejaVu Sans, common on Linux) pushes a page's content past its sheet.
   Before printing, `fitOverviewPages` adds `.ov-measure`, which lays the
@@ -414,12 +407,12 @@ real server in Chromium:
 | `entries`, `reorder`, `ease` | moving, editing anywhere, reordering, search, undo, quick-add |
 | `clear-data` | Clear data, Undo, and clear → re-import round trips |
 | `design` | job colours, the single look (no theme switch), the job-shaded calendar, slim empty days, clickable totals, the greeting, neutral soft surfaces |
-| `glass` | frosted panes over the aurora, text contrast measured from real pixels (computer and phone, every view), solid surfaces under reduce-transparency |
+| `contrast` | text contrast measured from real pixels (computer and phone, every view and dialog); the corporate surfaces: navy bar, opaque panels, nothing blurred |
 | `layout` | three columns on PC, the small-laptop and phone fallbacks |
 | `robustness` | blocked storage, damaged data and impossible dates, oversized imports, two tabs (including Due today skips), stale undo |
 | `safety` | CSV formula guard, undoing imports, the backup reminder, the error net, midnight, a speed budget at 10,000 entries |
 | `overview` | Docket at a glance: opening it, its pages, downloading the PDF, the print fallback, one A4 page per section, and that the PDF is up to date |
-| `backoffice` | Reports: periods, job filters, copy, the Excel sheet, printing a chosen report in Glass or Paper; pasting a list into the entry, Wishlist and Recurring boxes |
+| `backoffice` | Reports: periods, job filters, copy, the Excel sheet, printing a chosen report Branded or on Paper; pasting a list into the entry, Wishlist and Recurring boxes |
 | `organise` | archiving and restoring jobs, printable day, week, month and job reports |
 | `recurring` | recurring schedules, the Due today strip, schedules and archived jobs through CSV and JSON |
 | `autobackup` | automatic backup to a folder: writing, pruning, remembering, changing folder, pausing, turning off, the photos folder |
